@@ -29,7 +29,7 @@ The plugin speaks **German, English and Chinese**: automatically like KeePass, o
 - **Expiry hints:** red badge “Expired”, orange badge “in x days” (time span adjustable); striking through expired entries can be turned off
 - **Entry details as cards**
   - credentials with copy, show and open buttons and password strength
-  - **display of the one-time code (TOTP)** with countdown and copy button – reads KeePass' `TimeOtp-*` fields, an `otp` field in KeePassXC/KeeOtp format and the `TOTP Seed`/`TOTP Settings` fields of KeeTrayTOTP. Two-factor login is still set up in KeePass or a TOTP plugin; Fluent Theme only displays the code.
+  - **display of the one-time code (TOTP)** with countdown and copy button – reads KeePass' `TimeOtp-*` fields, an `otp` field in KeePassXC/KeeOtp format and the `TOTP Seed`/`TOTP Settings` fields of KeeTrayTOTP (including Steam Guard codes). Two-factor login is still set up in KeePass or a TOTP plugin; Fluent Theme only displays the code.
   - other fields (e.g. “URL 2”), clickable links
   - notes with copy button, long notes can be expanded
   - **select text and copy parts of it** (Ctrl+C or right-click) in the title, the notes, the user name and the other fields – not for passwords and protected fields

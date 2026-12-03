@@ -29,7 +29,7 @@ Das Plugin spricht **Deutsch, Englisch und Chinesisch**: automatisch wie KeePass
 - **Ablauf-Hinweise:** rotes Badge „Abgelaufen“, oranges Badge „in x Tagen“ (Zeitspanne einstellbar); Durchstreichen abgelaufener Einträge abschaltbar
 - **Detailansicht als Karten**
   - Anmeldedaten mit Kopieren-, Anzeigen- und Öffnen-Knöpfen und Passwortstärke
-  - **Anzeige des Einmalcodes (TOTP)** mit Countdown und Kopieren-Knopf – liest die `TimeOtp-*`-Felder von KeePass, ein Feld `otp` im Format von KeePassXC/KeeOtp sowie die Felder `TOTP Seed`/`TOTP Settings` von KeeTrayTOTP. Eingerichtet wird die Zwei-Faktor-Anmeldung weiterhin in KeePass bzw. einem TOTP-Plugin; das Fluent Theme zeigt den Code nur an.
+  - **Anzeige des Einmalcodes (TOTP)** mit Countdown und Kopieren-Knopf – liest die `TimeOtp-*`-Felder von KeePass, ein Feld `otp` im Format von KeePassXC/KeeOtp sowie die Felder `TOTP Seed`/`TOTP Settings` von KeeTrayTOTP (auch Steam-Guard-Codes). Eingerichtet wird die Zwei-Faktor-Anmeldung weiterhin in KeePass bzw. einem TOTP-Plugin; das Fluent Theme zeigt den Code nur an.
   - weitere Felder (z. B. „URL 2“), Links anklickbar
   - Notizen mit Kopieren-Knopf, lange Notizen aufklappbar
   - **Text markieren und einzeln kopieren** (Strg+C oder Rechtsklick) im Titel, in den Notizen, beim Benutzernamen und in den weiteren Feldern – nicht bei Passwörtern und geschützten Feldern

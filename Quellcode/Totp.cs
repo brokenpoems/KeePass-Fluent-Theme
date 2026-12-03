@@ -41,6 +41,8 @@ namespace FluentTheme
 		public int Digits = 6;
 		public int Period = 30;
 		public string Algorithm = "SHA1";
+		/// <summary>Steam Guard: 5 Zeichen aus einem eigenen Alphabet statt Ziffern.</summary>
+		public bool Steam;
 
 		/// <summary>Felder, aus denen das Geheimnis stammt (werden unter „Weitere Felder“ ausgeblendet).</summary>
 		public readonly List<string> SourceFields = new List<string>();
@@ -82,7 +84,8 @@ namespace FluentTheme
 				if(t == null) t = FromOtpField(pe);
 				if(t == null) t = FromKeeTrayTotp(pe);
 				if((t == null) || !t.HasKey) return null;
-				if((t.Digits < 6) || (t.Digits > 10)) t.Digits = 6;
+				if(!t.Steam && ((t.Digits < 6) || (t.Digits > 10))) t.Digits = 6;
+				if(t.Steam) t.Digits = 5;
 				if((t.Period < 1) || (t.Period > 3600)) t.Period = 30;
 				return t;
 			}
@@ -216,8 +219,7 @@ namespace FluentTheme
 		}
 
 		/// <summary>KeeTrayTOTP: „TOTP Seed“ (Base32) und „TOTP Settings“ (Dauer;Länge;…).
-		/// Bei der Länge „S“ handelt es sich um Steam-Codes mit eigenem Zeichenalphabet – dann
-		/// lieber kein Code als ein falscher.</summary>
+		/// Steht bei der Länge „S“, handelt es sich um Steam Guard (5 Zeichen, eigenes Alphabet).</summary>
 		private static Totp FromKeeTrayTotp(PwEntry pe)
 		{
 			string seedName;
@@ -249,8 +251,12 @@ namespace FluentTheme
 				if(parts.Length > 1)
 				{
 					string len = parts[1].Trim();
-					if(string.Equals(len, "S", StringComparison.OrdinalIgnoreCase)) return null;
-					if(int.TryParse(len, out v)) t.Digits = v;
+					if(string.Equals(len, "S", StringComparison.OrdinalIgnoreCase))
+					{
+						t.Steam = true;
+						t.Digits = 5;
+					}
+					else if(int.TryParse(len, out v)) t.Digits = v;
 				}
 				t.SourceFields.Add(settingsName);
 			}
@@ -368,6 +374,19 @@ namespace FluentTheme
 			finally { Array.Clear(key, 0, key.Length); }
 			int off = hash[hash.Length - 1] & 0x0F;
 			long bin = ((hash[off] & 0x7F) << 24) | (hash[off + 1] << 16) | (hash[off + 2] << 8) | hash[off + 3];
+			if(Steam)
+			{
+				// Steam Guard: fünf Zeichen aus dem Steam-Alphabet (kein Zifferncode)
+				const string alphabet = "23456789BCDFGHJKMNPQRTVWXY";
+				char[] sc = new char[5];
+				long v2 = bin;
+				for(int i = 0; i < sc.Length; ++i)
+				{
+					sc[i] = alphabet[(int)(v2 % alphabet.Length)];
+					v2 /= alphabet.Length;
+				}
+				return new string(sc);
+			}
 			long mod = 1;
 			for(int i = 0; i < Digits; ++i) mod *= 10;
 			string code = (bin % mod).ToString(CultureInfo.InvariantCulture).PadLeft(Digits, '0');
