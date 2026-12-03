@@ -29,7 +29,7 @@
 - **到期提示：** 红色徽标"已过期"，橙色徽标"还有 x 天"（时间范围可调）；可关闭过期条目的删除线
 - **卡片式详情视图**
   - 登录信息，带复制、显示和打开按钮以及密码强度
-  - **显示一次性验证码（TOTP）**，带倒计时和复制按钮——读取 KeePass 的 `TimeOtp-*` 字段、KeePassXC/KeeOtp 格式的 `otp` 字段，以及 KeeTrayTOTP 的 `TOTP Seed` / `TOTP Settings` 字段。双因素登录仍照旧在 KeePass 或 TOTP 插件中配置；Fluent Theme 只负责显示验证码
+  - **显示一次性验证码（TOTP）**，带倒计时和复制按钮——读取 KeePass 的 `TimeOtp-*` 字段、KeePassXC/KeeOtp 格式的 `otp` 字段，以及 KeeTrayTOTP 的 `TOTP Seed` / `TOTP Settings` 字段（含 Steam Guard 验证码）。双因素登录仍照旧在 KeePass 或 TOTP 插件中配置；Fluent Theme 只负责显示验证码
   - 其他字段（例如"URL 2"），链接可点击
   - 备注带复制按钮，长备注可展开
   - **文本可选中并单独复制**（Ctrl+C 或右键），适用于标题、备注、用户名和其他字段——密码和受保护字段除外
