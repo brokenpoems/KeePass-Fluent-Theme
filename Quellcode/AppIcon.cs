@@ -34,13 +34,35 @@ namespace FluentTheme
 			}
 		}
 
+		/// <summary>Ressource unabhängig vom Ablagenamen öffnen: eine PLGX-Kompilierung stellt
+		/// den Wurzelnamensraum voran („FluentTheme.GS-Logo.png“).</summary>
+		internal static Stream OpenResource(Assembly asm, string fileName)
+		{
+			if(asm == null) return null;
+			try
+			{
+				string name = null;
+				foreach(string n in asm.GetManifestResourceNames())
+				{
+					if(string.Equals(n, fileName, StringComparison.Ordinal) ||
+						n.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase))
+					{
+						name = n;
+						break;
+					}
+				}
+				return ((name != null) ? asm.GetManifestResourceStream(name) : null);
+			}
+			catch(Exception ex) { FluentThemeExt.Report(ex); return null; }
+		}
+
 		/// <summary>Icon in der passenden Größe aus der ICO-Datei (Windows wählt die nächstliegende).</summary>
 		public static Icon GetIcon(int size)
 		{
 			try
 			{
 				Assembly asm = Assembly.GetExecutingAssembly();
-				using(Stream st = asm.GetManifestResourceStream(ResName))
+				using(Stream st = OpenResource(asm, ResName))
 				{
 					if(st == null) return null;
 					return new Icon(st, size, size);
