@@ -1,6 +1,6 @@
 # KeePass Fluent Theme
 
-[Deutsche Fassung](README.md) · **English**
+[Deutsche Fassung](README.md) · **English** · [中文版](README.zh.md)
 
 <table>
   <tr>
@@ -17,7 +17,7 @@ Author: Günther Schoder · [www.westmc002.de](https://www.westmc002.de)
 
 Modern Windows 11 look for [KeePass 2.x](https://keepass.info/) – light/dark mode, Windows accent color, entry details as cards, display of TOTP one-time codes and expiry hints. The familiar KeePass layout stays: group tree on the left, entry list on the right, entry details below.
 
-The plugin speaks **German and English**: automatically like KeePass, or set permanently under **Tools › Fluent Design › Language**.
+The plugin speaks **German, English and Chinese**: automatically like KeePass, or set permanently under **Tools › Fluent Design › Language**.
 
 ## Features
 
@@ -25,10 +25,11 @@ The plugin speaks **German and English**: automatically like KeePass, or set per
 - **Windows accent color** or a custom accent color
 - **Modern interface:** menus with rounded corners, colored Fluent icons in the toolbar, tabs, slim scroll bars, modern search box with magnifier, messages and tooltips in the same design
 - **Group tree and entry list** with rounded selection, accent bar and hover effect; adjustable row height
+- **Double-clicking a value in the details view** edits it in place (title, user name, password, URL, notes, custom fields); Enter saves, Esc cancels – KeePass' entry list remains unchanged
 - **Expiry hints:** red badge “Expired”, orange badge “in x days” (time span adjustable); striking through expired entries can be turned off
 - **Entry details as cards**
   - credentials with copy, show and open buttons and password strength
-  - **display of the one-time code (TOTP)** with countdown and copy button – reads KeePass' `TimeOtp-*` fields and an `otp` field in KeePassXC/KeeOtp format. Two-factor login is still set up in KeePass or a TOTP plugin; Fluent Theme only displays the code.
+  - **display of the one-time code (TOTP)** with countdown and copy button – reads KeePass' `TimeOtp-*` fields, an `otp` field in KeePassXC/KeeOtp format and the `TOTP Seed`/`TOTP Settings` fields of KeeTrayTOTP. Two-factor login is still set up in KeePass or a TOTP plugin; Fluent Theme only displays the code.
   - other fields (e.g. “URL 2”), clickable links
   - notes with copy button, long notes can be expanded
   - **select text and copy parts of it** (Ctrl+C or right-click) in the title, the notes, the user name and the other fields – not for passwords and protected fields

@@ -53,7 +53,7 @@ namespace FluentTheme
 				try
 				{
 					Assembly asm = typeof(FooterBadge).Assembly;
-					using(Stream st = asm.GetManifestResourceStream("GS-Logo.png"))
+					using(Stream st = AppIcon.OpenResource(asm, "GS-Logo.png"))
 					{
 						if(st != null)
 						{

@@ -15,8 +15,9 @@ using KeePassLib.Security;
 namespace FluentTheme
 {
 	/// <summary>Zeitbasierte Einmalcodes (TOTP, RFC 6238) für die Detailansicht.
-	/// Liest die Felder, die KeePass selbst anlegt (TimeOtp-Secret-Base32 usw.), sowie
-	/// ein Feld „otp“ im Format von KeePassXC (otpauth://…) oder KeeOtp (key=…&amp;step=…).</summary>
+	/// Liest die Felder, die KeePass selbst anlegt (TimeOtp-Secret-Base32 usw.), ein Feld
+	/// „otp“ im Format von KeePassXC (otpauth://…) oder KeeOtp (key=…&amp;step=…) sowie
+	/// die Felder „TOTP Seed“ und „TOTP Settings“ von KeeTrayTOTP.</summary>
 	internal sealed class Totp
 	{
 		// Der Schlüssel liegt nur verschlüsselt im Speicher (wie die Felder in KeePass) und wird
@@ -63,7 +64,8 @@ namespace FluentTheme
 			foreach(KeyValuePair<string, ProtectedString> kvp in pe.Strings)
 			{
 				if(kvp.Key.StartsWith("TimeOtp-Secret", StringComparison.OrdinalIgnoreCase) ||
-					string.Equals(kvp.Key, "otp", StringComparison.OrdinalIgnoreCase))
+					string.Equals(kvp.Key, "otp", StringComparison.OrdinalIgnoreCase) ||
+					string.Equals(kvp.Key, "TOTP Seed", StringComparison.OrdinalIgnoreCase))
 				{
 					if(!kvp.Value.IsEmpty) return true;
 				}
@@ -78,6 +80,7 @@ namespace FluentTheme
 			{
 				Totp t = FromKeePass(pe);
 				if(t == null) t = FromOtpField(pe);
+				if(t == null) t = FromKeeTrayTotp(pe);
 				if((t == null) || !t.HasKey) return null;
 				if((t.Digits < 6) || (t.Digits > 10)) t.Digits = 6;
 				if((t.Period < 1) || (t.Period > 3600)) t.Period = 30;
@@ -192,6 +195,64 @@ namespace FluentTheme
 			foreach(string f in new string[] { "TimeOtp-Length", "TimeOtp-Period", "TimeOtp-Algorithm" })
 			{
 				if(pe.Strings.Get(f) != null) t.SourceFields.Add(f);
+			}
+			return t;
+		}
+
+		/// <summary>Feld ohne Rücksicht auf Groß-/Kleinschreibung suchen. actualName enthält den
+		/// tatsächlichen Namen, damit das Feld unter „Weitere Felder“ ausgeblendet werden kann.</summary>
+		private static ProtectedString Find(PwEntry pe, string name, out string actualName)
+		{
+			foreach(KeyValuePair<string, ProtectedString> kvp in pe.Strings)
+			{
+				if(string.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase))
+				{
+					actualName = kvp.Key;
+					return kvp.Value;
+				}
+			}
+			actualName = null;
+			return null;
+		}
+
+		/// <summary>KeeTrayTOTP: „TOTP Seed“ (Base32) und „TOTP Settings“ (Dauer;Länge;…).
+		/// Bei der Länge „S“ handelt es sich um Steam-Codes mit eigenem Zeichenalphabet – dann
+		/// lieber kein Code als ein falscher.</summary>
+		private static Totp FromKeeTrayTotp(PwEntry pe)
+		{
+			string seedName;
+			ProtectedString seed = Find(pe, "TOTP Seed", out seedName);
+			if((seed == null) || seed.IsEmpty) return null;
+
+			Totp t = new Totp();
+			char[] c = seed.ReadChars();
+			try
+			{
+				int start, end;
+				TrimRange(c, out start, out end);
+				if(start >= end) return null;
+				t.Key = FromBase32(c, start, end);
+			}
+			finally { Wipe(c); }
+			if(!t.HasKey) return null;
+			t.SourceFields.Add(seedName);
+
+			// KeeTrayTOTP schreibt „TOTP Settings“; „TOTP Setting“ wird ebenfalls akzeptiert
+			string settingsName;
+			ProtectedString settings = Find(pe, "TOTP Settings", out settingsName);
+			if(settings == null) settings = Find(pe, "TOTP Setting", out settingsName);
+			if((settings != null) && !settings.IsEmpty)
+			{
+				string[] parts = settings.ReadString().Split(';');
+				int v;
+				if((parts.Length > 0) && int.TryParse(parts[0].Trim(), out v)) t.Period = v;
+				if(parts.Length > 1)
+				{
+					string len = parts[1].Trim();
+					if(string.Equals(len, "S", StringComparison.OrdinalIgnoreCase)) return null;
+					if(int.TryParse(len, out v)) t.Digits = v;
+				}
+				t.SourceFields.Add(settingsName);
 			}
 			return t;
 		}

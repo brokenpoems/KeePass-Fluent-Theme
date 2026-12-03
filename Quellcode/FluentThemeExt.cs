@@ -38,7 +38,7 @@ namespace FluentTheme
 		private const string CfgMoreLinks = "FluentTheme.FieldLinksMoreSchemes";
 		private const string CfgMoreProps = "FluentTheme.DetailsMoreProperties";
 		private const string CfgDisabled = "FluentTheme.Disabled";
-		private const string CfgLanguage = "FluentTheme.Language"; // "" = automatisch, "de", "en"
+		private const string CfgLanguage = "FluentTheme.Language"; // "" = automatisch, "de", "en", "zh"
 
 		/// <summary>Design ausgeschaltet: Das Plugin verändert nichts, es bietet nur den Menüpunkt
 		/// zum Wiedereinschalten an. Wirksam nach einem Neustart von KeePass.</summary>
@@ -1290,10 +1290,11 @@ namespace FluentTheme
 			// Sprache: gilt nach einem Neustart von KeePass (Menüs und Fenster sind schon aufgebaut)
 			ToolStripMenuItem miLang = new ToolStripMenuItem(L.T("Sprache"));
 			ToolStripMenuItem[] langItems = new ToolStripMenuItem[] {
-				new ToolStripMenuItem(L.T(L.KeePassGerman ? "Automatisch (Deutsch)" : "Automatisch (Englisch)")),
+				new ToolStripMenuItem(L.T(L.AutoLanguageLabel)),
 				new ToolStripMenuItem("Deutsch"),
-				new ToolStripMenuItem("English") };
-			string[] langValues = new string[] { string.Empty, "de", "en" };
+				new ToolStripMenuItem("English"),
+				new ToolStripMenuItem("中文") };
+			string[] langValues = new string[] { string.Empty, "de", "en", "zh" };
 			for(int i = 0; i < langItems.Length; ++i)
 			{
 				string val = langValues[i];
@@ -1382,7 +1383,7 @@ namespace FluentTheme
 			get
 			{
 				string v = (m_host.CustomConfig.GetString(CfgLanguage, string.Empty) ?? string.Empty).ToLowerInvariant();
-				return (((v == "de") || (v == "en")) ? v : string.Empty);
+				return (((v == "de") || (v == "en") || (v == "zh")) ? v : string.Empty);
 			}
 		}
 
