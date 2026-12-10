@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO;
 using System.Windows.Forms;
 
 using KeePass.Plugins;
@@ -29,7 +30,8 @@ namespace FluentTheme
 			Open,
 			Save,
 			Check,
-			Plus
+			Plus,
+			Edit
 		}
 
 		private sealed class Btn
@@ -105,6 +107,7 @@ namespace FluentTheme
 		private bool m_notesExpanded;
 		private NotesBox m_notesBox;      // Notizen als markierbarer Text (einzelne Teile kopieren)
 		private bool m_notesPlaced;       // beim Zeichnen gesetzt; sonst wird das Feld ausgeblendet
+		private Rectangle m_notesEmptyRect = Rectangle.Empty; // Fläche von „Keine Notizen“ (Inhaltskoordinaten)
 		private Rectangle m_notesHole = Rectangle.Empty;   // Aussparung für „Kopiert“ (siehe SetNotesHole)
 		private Rectangle m_notesHoleBounds = Rectangle.Empty;
 		// Markierbare Werte (Benutzername, weitere Felder): je Zeile ein Textfeld, beim Zeichnen gesetzt
@@ -571,7 +574,18 @@ namespace FluentTheme
 			try
 			{
 				CommitEdit();
-				if((m_entry == null) || (m_notesBox == null) || !m_notesBox.Visible) return;
+				if(m_entry == null) return;
+				// Noch keine Notizen: ein leeres Feld an der Stelle der Anzeige öffnen
+				if((m_notesBox == null) || !m_notesBox.Visible)
+				{
+					if(m_notesEmptyRect.IsEmpty) return;
+					EnsureNotesBox();
+					Rectangle rc = ToClient(m_notesEmptyRect);
+					rc.Height = Math.Max(rc.Height, m_fBase.Height * 3 + D(8));
+					m_notesBox.Text = string.Empty;
+					m_notesBox.Bounds = rc;
+					m_notesBox.Visible = true;
+				}
 				m_editOn = true;
 				m_editBox = m_notesBox;
 				m_editField = PwDefs.NotesField;
@@ -747,6 +761,85 @@ namespace FluentTheme
 			catch(Exception ex) { FluentThemeExt.Report(ex); }
 		}
 
+		/// <summary>Dateien als Anhänge an den Eintrag hängen (wie im Bearbeitungsdialog von KeePass).</summary>
+		private void AddAttachments()
+		{
+			if(m_entry == null) return;
+			CommitEdit();
+			try
+			{
+				PwDatabase pd = m_host.Database;
+				if((pd == null) || !pd.IsOpen) return;
+				PwEntry pe = pd.RootGroup.FindEntry(m_entry.Uuid, true);
+				if(pe == null) return;
+
+				string[] files;
+				using(OpenFileDialog dlg = new OpenFileDialog())
+				{
+					dlg.Title = L.T("Anhang hinzufügen");
+					dlg.Filter = L.T("Alle Dateien (*.*)|*.*");
+					dlg.Multiselect = true;
+					Form owner = this.FindForm();
+					DialogResult r = ((owner != null) ? dlg.ShowDialog(owner) : dlg.ShowDialog());
+					if(r != DialogResult.OK) return;
+					files = dlg.FileNames;
+				}
+
+				// Erst alles einlesen: Schlägt eine Datei fehl, bleibt der Eintrag unverändert
+				List<string> names = new List<string>();
+				List<byte[]> datas = new List<byte[]>();
+				foreach(string file in files)
+				{
+					names.Add(Path.GetFileName(file));
+					datas.Add(File.ReadAllBytes(file));
+				}
+				if(datas.Count == 0) return;
+
+				pe.CreateBackup(pd);
+				pe.Touch(true, false);
+				for(int i = 0; i < datas.Count; ++i)
+				{
+					string name = UniqueAttachmentName(pe, names[i]);
+					pe.Binaries.Set(name, new ProtectedBinary(false, datas[i]));
+				}
+				pd.Modified = true;
+
+				m_host.MainWindow.RefreshEntriesList();
+				m_host.MainWindow.UpdateUI(false, null, false, null, false, null, true);
+				RefreshIfChanged(true);
+			}
+			catch(Exception ex)
+			{
+				FluentThemeExt.Report(ex);
+				MessageBox.Show(this.FindForm(), L.T("Der Anhang konnte nicht hinzugefügt werden. Bitte prüfen, ob die Datei lesbar ist."),
+					"Fluent Theme", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			}
+		}
+
+		/// <summary>Freien Anhangsnamen finden (vorhandene Namen bleiben unverändert).</summary>
+		private static string UniqueAttachmentName(PwEntry pe, string name)
+		{
+			if(string.IsNullOrEmpty(name)) name = "Anhang";
+			string candidate = name;
+			int n = 1;
+			while(HasBinary(pe, candidate))
+			{
+				++n;
+				candidate = Path.GetFileNameWithoutExtension(name) + " (" + n.ToString(CultureInfo.InvariantCulture) + ")" +
+					Path.GetExtension(name);
+			}
+			return candidate;
+		}
+
+		private static bool HasBinary(PwEntry pe, string name)
+		{
+			foreach(KeyValuePair<string, ProtectedBinary> kvp in pe.Binaries)
+			{
+				if(string.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase)) return true;
+			}
+			return false;
+		}
+
 		/// <summary>Prüft einen neuen Feldnamen; Rückgabe null = in Ordnung, sonst Meldung.</summary>
 		private static string CheckNewFieldName(PwEntry pe, string name)
 		{
@@ -792,17 +885,7 @@ namespace FluentTheme
 		{
 			try
 			{
-				if(m_notesBox == null)
-				{
-					m_notesBox = new NotesBox(true);
-					m_notesBox.CopyHandler = CopySelection;
-					m_notesBox.DoubleClick += delegate { BeginNotesEdit(); };
-					m_notesBox.TextChanged += OnEditTextChanged;
-					m_notesBox.EditCancel = CancelEdit;
-					m_notesBox.EditCommit = CommitEdit;
-					StyleNotesBox();
-					this.Controls.Add(m_notesBox);
-				}
+				EnsureNotesBox();
 				// Gerade bearbeitete Notizen nicht überschreiben
 				if(object.ReferenceEquals(m_notesBox, m_editBox)) { m_notesPlaced = true; return true; }
 				// Zeilenumbrüche wie im Eingabefeld (CRLF), sonst zeigt das Feld sie nicht an
@@ -828,6 +911,20 @@ namespace FluentTheme
 				FluentThemeExt.Report(ex);
 				return false;
 			}
+		}
+
+		/// <summary>Mehrzeiliges, markierbares Textfeld für die Notizen einmalig anlegen.</summary>
+		private void EnsureNotesBox()
+		{
+			if(m_notesBox != null) return;
+			m_notesBox = new NotesBox(true);
+			m_notesBox.CopyHandler = CopySelection;
+			m_notesBox.EditRequest = delegate { BeginNotesEdit(); };
+			m_notesBox.TextChanged += OnEditTextChanged;
+			m_notesBox.EditCancel = CancelEdit;
+			m_notesBox.EditCommit = CommitEdit;
+			StyleNotesBox();
+			this.Controls.Add(m_notesBox);
 		}
 
 		/// <summary>Spart im Notizenfeld die Fläche der Rückmeldung „Kopiert“ aus (Rectangle.Empty = nichts).</summary>
@@ -889,7 +986,7 @@ namespace FluentTheme
 				{
 					b = new NotesBox(false);
 					b.CopyHandler = CopySelection;
-					b.DoubleClick += delegate { BeginBoxEdit(b); };
+					b.EditRequest = delegate { BeginBoxEdit(b); };
 					b.TextChanged += OnEditTextChanged;
 					b.EditCancel = CancelEdit;
 					b.EditCommit = CommitEdit;
@@ -946,9 +1043,14 @@ namespace FluentTheme
 			private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
 			private const int WM_COPY = 0x0301;
+			private const int WM_LBUTTONDBLCLK = 0x0203;
 
 			/// <summary>Übernimmt das Kopieren der Markierung (über KeePass, mit Löschfrist).</summary>
 			public Func<string, bool> CopyHandler;
+
+			/// <summary>Doppelklick auf den Wert: Bearbeitung beginnen (null = nicht bearbeitbar).
+			/// Das TextBox-Steuerelement löst kein DoubleClick-Ereignis aus, daher hier direkt.</summary>
+			public Action EditRequest;
 
 			/// <summary>Feldname, zu dem der Wert gehört (null = nicht bearbeitbar).</summary>
 			public string Field;
@@ -973,6 +1075,14 @@ namespace FluentTheme
 				{
 					CopySelected();
 					return;
+				}
+				// Doppelklick beginnt die Bearbeitung. Das Ereignis DoubleClick wird vom
+				// TextBox-Steuerelement nicht ausgelöst (es verarbeitet den Doppelklick selbst
+				// als Wortauswahl), deshalb hier abfangen und nicht weiterreichen.
+				if(m.Msg == WM_LBUTTONDBLCLK)
+				{
+					Action h = this.EditRequest;
+					if(h != null) { h(); return; }
 				}
 				base.WndProc(ref m);
 			}
@@ -2158,6 +2268,7 @@ namespace FluentTheme
 				int lh = Math.Max(m_rowH, bs + D(4));
 				if(draw)
 				{
+					m_notesEmptyRect = Rectangle.Empty;
 					Rectangle rb = new Rectangle(r.Right - D(10) - bs, y + (lh - bs) / 2, bs, bs);
 					Rectangle re = new Rectangle(rb.Left - D(2) - bs, rb.Top, bs, bs);
 					TextRenderer.DrawText(g, Mask, m_fBase, new Rectangle(innerX, y, Math.Max(0, re.Left - D(8) - innerX), lh),
@@ -2171,19 +2282,35 @@ namespace FluentTheme
 			}
 			else if(notes.Length == 0)
 			{
+				int bs = this.ButtonSize;
+				Rectangle rb = new Rectangle(r.Right - D(10) - bs, y + (m_rowH - bs) / 2, bs, bs);
+				Rectangle rn = new Rectangle(innerX, y, Math.Max(D(40), rb.Left - D(8) - innerX), m_rowH);
 				if(draw)
-					TextRenderer.DrawText(g, L.T("Keine Notizen"), m_fLabel, new Rectangle(innerX, y, innerW, m_rowH),
-						m_p.Sub, TfLine);
+				{
+					m_notesEmptyRect = ToContent(rn);
+					if(object.ReferenceEquals(m_notesBox, m_editBox))
+					{
+						// Gerade leere Notizen in Bearbeitung: Fläche belegen, Text nicht überschreiben
+						PlaceNotesBox(rn, string.Empty);
+					}
+					else
+					{
+						TextRenderer.DrawText(g, L.T("Keine Notizen"), m_fLabel, rn, m_p.Sub, TfLine);
+						DrawIconButton(g, rb, new Btn(Glyph.Edit, L.T("Notizen bearbeiten"), BeginNotesEdit));
+					}
+				}
 				y += m_rowH;
 			}
 			else
 			{
-				// Kopieren-Knopf rechts neben den Notizen
+				// Kopieren- und Bearbeiten-Knopf rechts neben den Notizen
 				int bs = this.ButtonSize;
 				Rectangle rb = new Rectangle(r.Right - D(10) - bs, y, bs, bs);
-				// Geschützte, gerade angezeigte Notizen: Knopf zum Verbergen links neben dem Kopieren-Knopf
-				Rectangle re = (notesProt ? new Rectangle(rb.Left - D(2) - bs, y, bs, bs) : Rectangle.Empty);
-				int textW = Math.Max(D(40), (notesProt ? re.Left : rb.Left) - D(8) - innerX);
+				// Notizen direkt bearbeiten (Stift)
+				Rectangle redit = new Rectangle(rb.Left - D(2) - bs, y, bs, bs);
+				// Geschützte, gerade angezeigte Notizen: Knopf zum Verbergen links neben dem Stift
+				Rectangle re = (notesProt ? new Rectangle(redit.Left - D(2) - bs, y, bs, bs) : Rectangle.Empty);
+				int textW = Math.Max(D(40), (notesProt ? re.Left : redit.Left) - D(8) - innerX);
 
 				Size ns = TextRenderer.MeasureText(g, notes, m_fBase, new Size(textW, int.MaxValue), nf);
 				int collapsed = m_fBase.Height * 6;
@@ -2191,10 +2318,12 @@ namespace FluentTheme
 				int nh = ((canExpand && !m_notesExpanded) ? collapsed : ns.Height);
 				if(draw)
 				{
+					m_notesEmptyRect = Rectangle.Empty;
 					Rectangle rn = new Rectangle(innerX, y + D(4), textW, nh);
 					// Als markierbares Textfeld, damit sich auch einzelne Teile kopieren lassen
 					if(!PlaceNotesBox(rn, notes)) TextRenderer.DrawText(g, notes, m_fBase, rn, m_p.Text, nf);
 					if(notesProt) DrawIconButton(g, re, new Btn(Glyph.EyeOff, L.T("Notizen verbergen"), ToggleReveal));
+					DrawIconButton(g, redit, new Btn(Glyph.Edit, L.T("Notizen bearbeiten"), BeginNotesEdit));
 					DrawIconButton(g, rb, new Btn(Glyph.Copy, L.T("Notizen kopieren"),
 						delegate { CopyField(pe, PwDefs.NotesField); }));
 					// „Kopiert“ liegt über der ersten Notizzeile – das Textfeld dort aussparen, sonst verdeckt es die Rückmeldung
@@ -2259,18 +2388,29 @@ namespace FluentTheme
 
 			if(this.MoreProps) y = MoreProperties(g, r, y, innerX, innerW, draw);
 
-			if(pe.Binaries.UCount > 0)
+			// Anhänge: Überschrift mit Knopf „Anhang hinzufügen“, darunter die Liste (oder ein Hinweis)
+			int abtn = this.ButtonSize;
+			int alineH = Math.Max(m_fBase.Height + D(8), abtn + D(4));
+			int aheadH = Math.Max(alineH, m_fLabel.Height + D(12));
+			if(draw)
 			{
-				int lineH = m_fBase.Height + D(8);
+				using(Pen p = new Pen(m_p.RowLine)) { g.DrawLine(p, r.Left + D(10), y, r.Right - D(10), y); }
+				Rectangle ra = new Rectangle(r.Right - D(10) - abtn, y + (aheadH - abtn) / 2, abtn, abtn);
+				TextRenderer.DrawText(g, L.T("Anhänge"), m_fLabel,
+					new Rectangle(innerX, y, Math.Max(0, ra.Left - D(8) - innerX), aheadH), m_p.Sub, TfLine);
+				DrawIconButton(g, ra, new Btn(Glyph.Plus, L.T("Anhang hinzufügen"), AddAttachments));
+			}
+			y += aheadH;
+
+			if(pe.Binaries.UCount == 0)
+			{
 				if(draw)
-				{
-					using(Pen p = new Pen(m_p.RowLine)) { g.DrawLine(p, r.Left + D(10), y, r.Right - D(10), y); }
-					TextRenderer.DrawText(g, L.T("Anhänge"), m_fLabel, new Rectangle(innerX, y + D(8), innerW,
-						m_fLabel.Height + D(2)), m_p.Sub, TfLine);
-				}
-				y += D(12) + m_fLabel.Height;
-				int bs = this.ButtonSize;
-				lineH = Math.Max(lineH, bs + D(4));
+					TextRenderer.DrawText(g, L.T("Keine Anhänge"), m_fLabel, new Rectangle(innerX, y, innerW, alineH),
+						m_p.Sub, TfLine);
+				y += alineH;
+			}
+			else
+			{
 				foreach(KeyValuePair<string, ProtectedBinary> kvp in pe.Binaries)
 				{
 					if(draw)
@@ -2283,21 +2423,21 @@ namespace FluentTheme
 						int bx = r.Right - D(10);
 						for(int i = ab.Length - 1; i >= 0; --i)
 						{
-							bx -= bs;
-							DrawIconButton(g, new Rectangle(bx, y + (lineH - bs) / 2, bs, bs), ab[i]);
+							bx -= abtn;
+							DrawIconButton(g, new Rectangle(bx, y + (alineH - abtn) / 2, abtn, abtn), ab[i]);
 							bx -= D(2);
 						}
 						string sz = FormatSize(pb.Length);
 						int sw = TextWidth(g, sz, m_fLabel);
-						Rectangle rName = new Rectangle(innerX, y, Math.Max(0, bx - D(10) - sw - D(10) - innerX), lineH);
+						Rectangle rName = new Rectangle(innerX, y, Math.Max(0, bx - D(10) - sw - D(10) - innerX), alineH);
 						TextRenderer.DrawText(g, name, m_fBase, rName, m_p.Text, TfLine);
-						TextRenderer.DrawText(g, sz, m_fLabel, new Rectangle(bx - D(10) - sw, y, sw + D(2), lineH), m_p.Sub, TfLine);
+						TextRenderer.DrawText(g, sz, m_fLabel, new Rectangle(bx - D(10) - sw, y, sw + D(2), alineH), m_p.Sub, TfLine);
 						AddHit(rName, delegate { OpenAttachment(name, pb); }, L.F("Öffnen: {0}", name));
 					}
-					y += lineH;
+					y += alineH;
 				}
-				y += D(6);
 			}
+			y += D(6);
 			return y + D(2) - r.Top;
 		}
 
@@ -2425,6 +2565,17 @@ namespace FluentTheme
 					g.DrawEllipse(p, cx - rr, cy - rr, 2f * rr, 2f * rr);
 					g.DrawLine(p, cx - rr * 0.55f, cy, cx + rr * 0.55f, cy);
 					g.DrawLine(p, cx, cy - rr * 0.55f, cx, cy + rr * 0.55f);
+				}
+				else if(gl == Glyph.Edit)
+				{
+					// Stift, schräg: Spitze unten links, Schaftende oben rechts
+					PointF tip = new PointF(cx - h * 0.9f, cy + h * 0.9f);
+					PointF side = new PointF(cx - h * 0.25f, cy + h * 0.7f);
+					PointF top = new PointF(cx + h * 0.85f, cy - h * 0.35f);
+					PointF end = new PointF(cx + h * 0.35f, cy - h * 0.85f);
+					g.DrawLines(p, new PointF[] { tip, side, top, end, tip });
+					// Trennlinie zum Schaftende (Radiergummi/Metallhülse)
+					g.DrawLine(p, cx - h * 0.17f, cy - h * 0.56f, cx + h * 0.24f, cy - h * 0.27f);
 				}
 				else if(gl == Glyph.Save)
 				{

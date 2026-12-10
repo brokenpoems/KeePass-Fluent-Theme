@@ -259,6 +259,7 @@ namespace FluentTheme
 			{ "Notizen und Info", "Notes and info" },
 			{ "Keine Notizen", "No notes" },
 			{ "Notizen kopieren", "Copy notes" },
+			{ "Notizen bearbeiten", "Edit notes" },
 			{ "Weniger anzeigen", "Show less" },
 			{ "Mehr anzeigen", "Show more" },
 			{ "Erstellt", "Created" },
@@ -273,6 +274,10 @@ namespace FluentTheme
 
 			// Anhang speichern
 			{ "Anhang speichern", "Save attachment" },
+			{ "Anhang hinzufügen", "Add attachment" },
+			{ "Keine Anhänge", "No attachments" },
+			{ "Der Anhang konnte nicht hinzugefügt werden. Bitte prüfen, ob die Datei lesbar ist.",
+				"The attachment could not be added. Please check that the file can be read." },
 			{ "Alle Dateien (*.*)|*.*", "All files (*.*)|*.*" },
 			{ "Der Anhang konnte nicht gespeichert werden. Bitte prüfen, ob der Ordner beschreibbar ist und die Datei nicht gerade geöffnet ist.",
 				"The attachment could not be saved. Please check that the folder is writable and the file is not open." },
@@ -434,6 +439,7 @@ namespace FluentTheme
 			{ "Notizen und Info", "备注与信息" },
 			{ "Keine Notizen", "没有备注" },
 			{ "Notizen kopieren", "复制备注" },
+			{ "Notizen bearbeiten", "编辑备注" },
 			{ "Weniger anzeigen", "收起" },
 			{ "Mehr anzeigen", "展开" },
 			{ "Erstellt", "创建时间" },
@@ -448,6 +454,10 @@ namespace FluentTheme
 
 			// Anhang speichern
 			{ "Anhang speichern", "保存附件" },
+			{ "Anhang hinzufügen", "添加附件" },
+			{ "Keine Anhänge", "没有附件" },
+			{ "Der Anhang konnte nicht hinzugefügt werden. Bitte prüfen, ob die Datei lesbar ist.",
+				"无法添加附件。请检查文件是否可读取。" },
 			{ "Alle Dateien (*.*)|*.*", "所有文件 (*.*)|*.*" },
 			{ "Der Anhang konnte nicht gespeichert werden. Bitte prüfen, ob der Ordner beschreibbar ist und die Datei nicht gerade geöffnet ist.",
 				"无法保存附件。请检查文件夹是否可写，以及文件是否正被打开。" },
