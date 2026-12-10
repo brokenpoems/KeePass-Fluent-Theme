@@ -35,25 +35,36 @@ if([string]::IsNullOrEmpty($KeePassExe) -or -not (Test-Path -LiteralPath $KeePas
 	throw 'KeePass.exe nicht gefunden. Bitte -KeePassExe "C:\...\KeePass.exe" angeben.'
 }
 
-# Version: -Version hat Vorrang, sonst keepass.version (Zeile "Fluent Theme:<Version>")
+# Version: -Version hat Vorrang, sonst keepass.version.
+# "Fluent Theme:" = kurze Nummer (Haupt.Neben, fuer KeePass und die Anzeige),
+# "Fluent Theme Build:" = volle Nummer (Assembly- und Produktversion).
+$shortVersion = ''
 $buildVersion = $Version.Trim()
 if([string]::IsNullOrEmpty($buildVersion)) {
 	$versionFile = Join-Path $root 'keepass.version'
 	if(Test-Path -LiteralPath $versionFile) {
 		foreach($line in Get-Content -LiteralPath $versionFile) {
-			if($line -match '^Fluent Theme:(.+)$') { $buildVersion = $Matches[1].Trim(); break }
+			if($line -match '^Fluent Theme:(.+)$') { $shortVersion = $Matches[1].Trim() }
+			elseif($line -match '^Fluent Theme Build:(.+)$') { $buildVersion = $Matches[1].Trim() }
 		}
 	}
 }
-if([string]::IsNullOrEmpty($buildVersion)) {
-	throw 'Version nicht gefunden. Bitte -Version angeben oder keepass.version fuellen.'
+elseif($buildVersion -match '^\d+\.\d+$') {
+	$shortVersion = $buildVersion
+	$buildVersion = ''
 }
-if($buildVersion -notmatch '^\d+(\.\d+){1,3}$') {
-	throw "Ungueltige Version: $buildVersion"
+if([string]::IsNullOrEmpty($buildVersion)) {
+	$buildVersion = $shortVersion + '.0.0'
+}
+if([string]::IsNullOrEmpty($shortVersion)) {
+	$shortVersion = ($buildVersion -split '\.')[0] + '.' + ($buildVersion -split '\.')[1]
+}
+if(($buildVersion -notmatch '^\d+(\.\d+){1,3}$') -or ($shortVersion -notmatch '^\d+\.\d+$')) {
+	throw "Ungueltige Version: kurz '$shortVersion', Build '$buildVersion'"
 }
 
 Write-Host "KeePass:  $KeePassExe"
-Write-Host "Version:  $buildVersion"
+Write-Host "Version:  $shortVersion (Build $buildVersion)"
 Write-Host "Ziel:     $plgx"
 
 # Staging-Ordner neu aufbauen (nur Quellcode und Ressourcen, keine DLLs)
@@ -67,7 +78,7 @@ Copy-Item -LiteralPath (Join-Path $resDir 'FluentTheme.ico') -Destination $stage
 # VersionInfo.cs wie in Erstellen.bat erzeugen
 $versionInfo = @(
 	'[assembly: System.Reflection.AssemblyVersion("' + $buildVersion + '")]',
-	'[assembly: System.Reflection.AssemblyFileVersion("' + $buildVersion + '")]',
+	'[assembly: System.Reflection.AssemblyFileVersion("' + $shortVersion + '")]',
 	'[assembly: System.Reflection.AssemblyInformationalVersion("' + $buildVersion + '")]',
 	'namespace FluentTheme { public static partial class AppInfo { public const string Version = "' + $buildVersion + '"; } }'
 )
