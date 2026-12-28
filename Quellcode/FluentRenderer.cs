@@ -137,7 +137,7 @@ namespace FluentTheme
 				if(!it.Enabled) return;
 				// Gleicher Abstand zum linken und rechten Menürand (gemessen am Menü, nicht am
 				// Eintrag – die Einträge sind nicht symmetrisch im Menü angeordnet)
-				int gap = D(4);
+				int gap = D(MenuStyler.HoverGap);
 				int left = gap, right = it.Width - gap;
 				ToolStrip owner = it.Owner;
 				if(owner != null)

@@ -541,7 +541,9 @@ namespace FluentTheme
 							TfCell & ~TextFormatFlags.EndEllipsis).Width;
 						// Badge direkt hinter dem Titel, bei wenig Platz am rechten Rand der Spalte
 						int bx = Math.Min(tx + tw + D(6), cell.Right - D(6) - bw);
-						if(bx > tx + D(30))
+						// Mindestbreite nur, wenn der Titel gekürzt werden müsste; ein kurzer Titel, der
+						// ganz hineinpasst, bekommt das Badge immer (Issue 18)
+						if(bx >= tx + Math.Min(tw + D(6), D(30) + 1))
 						{
 							Rectangle rb = new Rectangle(bx, cell.Top + (cell.Height - bh) / 2, bw, bh);
 							Gfx.Fill(g, rb, bh / 2, Palette.Blend(bg, badgeColor, m_p.Dark ? 0.28 : 0.16));

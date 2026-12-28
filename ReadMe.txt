@@ -78,6 +78,18 @@ Features
 - The height of the entry details adapts to the entry automatically
 - The width of the three detail cards can be changed with the mouse
   (drag the gap between the cards, double-click = equal widths again)
+- Update icons from folder (menu Tools, with an open database):
+  replaces custom icons with images of the same name from a folder
+  (PNG, ICO, JPG, BMP, GIF). A preview shows the old and the new image;
+  nothing is changed until you click "Apply". The database is not saved
+  automatically. No icons are added or deleted.
+  If the file has a different name ("User 1" instead of "User"), assign
+  it with a right-click on the row; the same menu shows which entries and
+  groups use the icon.
+- Set icon for several groups (menu Tools, menu Group or right-click in
+  the group tree): assigns a built-in icon, an existing custom icon or an
+  image file to many groups at once, with search and filter. Entries are
+  not touched.
 - About window: click "Fluent Theme x.y" at the bottom right of the
   status bar (or Tools > Fluent Design > About Fluent Theme)
 
@@ -103,9 +115,9 @@ All settings are in the menu Tools > Fluent Design:
   windows opened afterwards)
 - Modern toolbar icons
 - Version in the status bar (show or hide)
-- Language: Automatic, Deutsch, English, Brazilian Portuguese or
-  Simplified Chinese (applies after restarting KeePass; further
-  languages appear here once they exist)
+- Language: Automatic, Deutsch, English, Français, Brazilian
+  Portuguese or Simplified Chinese (applies after restarting KeePass;
+  further languages appear here once they exist)
 - Copy error report (only in case of problems; shows the report first,
   paths, user and database names are shortened by default)
 - Turn off Fluent design (KeePass default; takes effect after restarting
@@ -127,11 +139,13 @@ Notes
   it, otherwise in English. Under Tools > Fluent Design > Language you
   can also set a language permanently. More languages are added when
   someone contributes a translation (offers welcome as a GitHub issue).
+- Thanks to bibi9907 for the French translation.
 - Thanks to Wanderlei Hüttel for the Brazilian Portuguese translation.
 - Thanks to brokenpoems for the Chinese translation and the support
   for KeeTrayTOTP and Steam Guard.
-- The plugin does not change any data in the database, only the
-  appearance.
+- The plugin only changes the appearance, not the data in the database.
+  The only exceptions are "Update icons from folder" and "Set icon for
+  several groups", and only after you click "Apply".
 - How long KeePass keeps copied data in the clipboard is set in KeePass
   itself: Tools > Options > Security.
 - In case of problems: Tools > Fluent Design > Copy error report and

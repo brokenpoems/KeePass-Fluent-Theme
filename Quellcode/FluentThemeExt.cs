@@ -13,6 +13,7 @@ using Microsoft.Win32;
 
 using KeePass.Forms;
 using KeePass.Plugins;
+using KeePassLib;
 
 namespace FluentTheme
 {
@@ -47,6 +48,7 @@ namespace FluentTheme
 		// Höhe der Detailansicht, die der Benutzer zuletzt selbst eingestellt hat (Trennlinie
 		// gezogen), in Pixeln bei 100 %; gilt nach dem Öffnen und Entsperren
 		private const string CfgUserDetailsH = "FluentTheme.DetailsUserHeight";
+		private const string CfgIconFolder = "FluentTheme.IconFolder"; // zuletzt gewählter Ordner für Icons
 		private const string CfgLanguage = "FluentTheme.Language"; // "Auto" (bis 1.81 leer) oder Sprachcode (de, en …)
 
 		/// <summary>Design ausgeschaltet: Das Plugin verändert nichts, es bietet nur den Menüpunkt
@@ -279,6 +281,9 @@ namespace FluentTheme
 				if(mf.IsHandleCreated) ApplyAll();
 				else mf.HandleCreated += OnMainHandleCreated;
 
+				// Eigener Menüpunkt direkt in „Extras“; erst danach stehen die Menüpunkte der Plugins fest
+				mf.FormLoadPost += OnFormLoadPost;
+
 				if(!string.IsNullOrEmpty(shotDir))
 				{
 					m_shots = new ScreenshotRunner(this, shotDir);
@@ -298,6 +303,8 @@ namespace FluentTheme
 				SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 				m_host.MainWindow.FileClosed -= OnFileClosed;
 				m_host.MainWindow.FileOpened -= OnFileOpened;
+				m_host.MainWindow.FormLoadPost -= OnFormLoadPost;
+				RemoveIconMenu();
 				if(m_timer != null)
 				{
 					m_timer.Stop();
@@ -799,11 +806,10 @@ namespace FluentTheme
 			foreach(TabPage tp in m_tabs.TabPages) tp.BackColor = m_p.Bg;
 			if(m_tabPainter == null) m_tabPainter = new TabStripPainter(m_tabs);
 			m_tabPainter.Update(m_p, m_s, m_tabFont, m_tabFontSel);
-			if(m_tabs.TabCount > 0)
-			{
-				int h = m_tabs.GetTabRect(0).Bottom + D(3);
-				if(m_tabs.Height < h) m_tabs.Height = h;
-			}
+			// Höhe der Leiste: Schrift mit etwas Luft darüber und darunter. KeePass bemisst sie für seine
+			// kleinere Schrift, der Name wirkte sonst eingequetscht.
+			int h = 2 + D(3) + m_tabFontSel.Height + 2 * D(2) + D(3);
+			if(m_tabs.Height != h) m_tabs.Height = h;
 			m_tabs.Invalidate();
 		}
 
@@ -1287,6 +1293,7 @@ namespace FluentTheme
 
 		public override ToolStripMenuItem GetMenuItem(PluginMenuType t)
 		{
+			if(t == PluginMenuType.Group) return CreateGroupIconItem();
 			if(t != PluginMenuType.Main) return null;
 
 			ToolStripMenuItem root = new ToolStripMenuItem(L.T("Fluent-Design"));
@@ -1608,6 +1615,141 @@ namespace FluentTheme
 			return root;
 		}
 
+		// ---------------------------------------------------------------- Icons aus Ordner
+
+		private void OnFormLoadPost(object sender, EventArgs e)
+		{
+			try
+			{
+				ToolStripMenuItem tools = m_host.MainWindow.ToolsMenu;
+				if((tools == null) || (m_iconItem != null)) return;
+				m_iconItem = new ToolStripMenuItem(L.T("Icons aus Ordner aktualisieren …"));
+				m_iconItem.Click += delegate { UpdateIconsFromFolder(); };
+				// Direkt unter „Fluent-Design“
+				int i = ((m_menuRoot != null) ? tools.DropDownItems.IndexOf(m_menuRoot) : -1);
+				if(i >= 0) tools.DropDownItems.Insert(i + 1, m_iconItem);
+				else tools.DropDownItems.Add(m_iconItem);
+				m_groupIconItem = new ToolStripMenuItem(L.T("Icon für mehrere Gruppen setzen …"));
+				m_groupIconItem.Click += delegate { SetGroupIcons(false); };
+				tools.DropDownItems.Insert(tools.DropDownItems.IndexOf(m_iconItem) + 1, m_groupIconItem);
+				tools.DropDownOpening += OnToolsMenuOpening;
+				m_host.MainWindow.UIStateUpdated += OnToolsMenuOpening;
+				OnToolsMenuOpening(null, EventArgs.Empty);
+			}
+			catch(Exception ex) { Report(ex); }
+		}
+
+		private void OnToolsMenuOpening(object sender, EventArgs e)
+		{
+			PwDatabase pd = m_host.Database;
+			bool open = ((pd != null) && pd.IsOpen);
+			if(m_iconItem != null) m_iconItem.Enabled = open;
+			if(m_groupIconItem != null) m_groupIconItem.Enabled = open;
+			foreach(ToolStripMenuItem mi in m_groupItems) mi.Enabled = open;
+		}
+
+		private void RemoveIconMenu()
+		{
+			if(m_iconItem == null) return;
+			ToolStripMenuItem tools = m_host.MainWindow.ToolsMenu;
+			tools.DropDownOpening -= OnToolsMenuOpening;
+			m_host.MainWindow.UIStateUpdated -= OnToolsMenuOpening;
+			tools.DropDownItems.Remove(m_iconItem);
+			m_iconItem.Dispose();
+			m_iconItem = null;
+			if(m_groupIconItem == null) return;
+			tools.DropDownItems.Remove(m_groupIconItem);
+			m_groupIconItem.Dispose();
+			m_groupIconItem = null;
+		}
+
+		/// <summary>Menüpunkt für das Menü „Gruppe“ und das Kontextmenü des Gruppenbaums (KeePass fragt
+		/// für beide einzeln).</summary>
+		private ToolStripMenuItem CreateGroupIconItem()
+		{
+			if(m_disabled) return null;
+			ToolStripMenuItem mi = new ToolStripMenuItem(L.T("Icon für mehrere Gruppen setzen …"));
+			mi.Click += delegate { SetGroupIcons(true); };
+			m_groupItems.Add(mi);
+			return mi;
+		}
+
+		/// <summary>Einer oder vielen Gruppen auf einmal ein Icon zuweisen: Icon und Gruppen wählen, erst
+		/// mit „Übernehmen“ ändern. Speichert nicht. checkCurrent: die im Baum markierte Gruppe ist
+		/// schon angehakt.</summary>
+		private void SetGroupIcons(bool checkCurrent)
+		{
+			try
+			{
+				MainForm mf = m_host.MainWindow;
+				PwDatabase pd = m_host.Database;
+				if((pd == null) || !pd.IsOpen) return;
+				Palette p = (m_p ?? Palette.Create(IsDark(), GetAccent()));
+				// ClientIcons: zuerst die eingebauten Symbole (Images liefert jeweils eine Kopie)
+				List<Image> std = new List<Image>();
+				ImageList il = mf.ClientIcons;
+				for(int i = 0; (il != null) && (i < Math.Min((int)PwIcon.Count, il.Images.Count)); ++i) std.Add(il.Images[i]);
+				int n;
+				using(GroupIconDialog d = new GroupIconDialog(p, pd, mf.GetSelectedGroup(), checkCurrent, std,
+					m_host.CustomConfig.GetString(CfgIconFolder, string.Empty)))
+				{
+					if(d.ShowDialog(mf) != DialogResult.OK) return;
+					n = GroupIcons.Apply(pd, d.Choice, d.Nodes);
+				}
+				if(n > 0) mf.UpdateUI(false, null, true, null, true, null, true);
+				MessageBox.Show(mf, L.F("Geänderte Gruppen: {0}", n) + ((n > 0) ? ("\n\n" +
+					L.T("Die Datenbank ist noch nicht gespeichert.")) : string.Empty),
+					L.T("Icon für mehrere Gruppen setzen"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+			}
+			catch(Exception ex)
+			{
+				Report(ex);
+				MessageBox.Show(m_host.MainWindow, ex.Message, "Fluent Theme", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
+		/// <summary>Benutzerdefinierte Icons der geöffneten Datenbank durch gleichnamige Bilder aus
+		/// einem Ordner ersetzen: Ordner wählen, Vorschau, erst mit „Übernehmen“ ändern. Speichert
+		/// nicht.</summary>
+		private void UpdateIconsFromFolder()
+		{
+			try
+			{
+				MainForm mf = m_host.MainWindow;
+				string title = L.T("Icons aus Ordner aktualisieren");
+				string dir = FolderPicker.Pick(mf, title, m_host.CustomConfig.GetString(CfgIconFolder, string.Empty));
+				if(string.IsNullOrEmpty(dir)) return;
+				m_host.CustomConfig.SetString(CfgIconFolder, dir);
+
+				// Erst jetzt lesen: Während der Auswahl kann sich KeePass gesperrt haben
+				PwDatabase pd = m_host.Database;
+				if((pd == null) || !pd.IsOpen) return;
+				Palette p = (m_p ?? Palette.Create(IsDark(), GetAccent()));
+				IconApplyResult res;
+				using(IconFolderDialog d = new IconFolderDialog(p, new IconFolderUpdate(pd), dir))
+				{
+					if((d.ShowDialog(mf) != DialogResult.OK) || (d.Rows == null)) return;
+					res = IconFolderUpdate.Apply(pd, d.Rows);
+				}
+				if(res.Replaced > 0) mf.UpdateUI(false, null, true, null, true, null, true);
+
+				string text = L.F("Ersetzt: {0}", res.Replaced) + "\n" + L.F("Übersprungen: {0}", res.Skipped) + "\n" +
+					L.F("Fehler: {0}", res.Errors.Count);
+				const int maxErr = 8;
+				if(res.Errors.Count > 0) text += "\n";
+				for(int i = 0; i < Math.Min(maxErr, res.Errors.Count); ++i) text += "\n" + res.Errors[i];
+				if(res.Errors.Count > maxErr) text += "\n…";
+				if(res.Replaced > 0) text += "\n\n" + L.T("Die Datenbank ist noch nicht gespeichert.");
+				MessageBox.Show(mf, text, title, MessageBoxButtons.OK,
+					((res.Errors.Count > 0) ? MessageBoxIcon.Warning : MessageBoxIcon.Information));
+			}
+			catch(Exception ex)
+			{
+				Report(ex);
+				MessageBox.Show(m_host.MainWindow, ex.Message, "Fluent Theme", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
 		private string LanguageSetting
 		{
 			get
@@ -1662,6 +1804,9 @@ namespace FluentTheme
 
 		private ScreenshotRunner m_shots;
 		private ToolStripMenuItem m_menuRoot;
+		private ToolStripMenuItem m_iconItem; // „Icons aus Ordner aktualisieren …“ in „Extras“
+		private ToolStripMenuItem m_groupIconItem;
+		private readonly List<ToolStripMenuItem> m_groupItems = new List<ToolStripMenuItem>();
 		private int m_shotDark = -1; // -1 = normal, 0 = fest hell, 1 = fest dunkel
 
 		internal MainForm ShotMainForm { get { return m_host.MainWindow; } }

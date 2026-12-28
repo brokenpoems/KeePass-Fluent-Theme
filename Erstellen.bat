@@ -6,12 +6,13 @@ ECHO #                                     #
 ECHO #  Autor: Guenther Schoder            #
 ECHO #         www.westmc002.de            #
 ECHO #                                     #
-ECHO #  Datum: 29.10.2026 / 06.12.2026     #
+ECHO #  Datum: 29.10.2026 / 26.12.2026     #
 ECHO #######################################
 ECHO.
 
 CD /D "%~dp0"
 SET "RESULT=0"
+SET "OFFEN="
 
 REM Nicht aus einer Sicherung starten (Backup\<Name> v<Version>\Erstellen.bat)
 FOR %%I IN ("%CD%\..") DO IF /I "%%~nxI"=="Backup" GOTO :ERR_INBACKUP
@@ -26,7 +27,7 @@ REM KPDIR     = KeePass-Programmordner (dorthin wird das Plugin kopiert)
 REM REFVER    = aelteste unterstuetzte KeePass-Version. Gegen sie wird kompiliert:
 REM             KeePass laedt ein Plugin nur, wenn es gegen dieselbe oder eine
 REM             aeltere Version gebaut wurde. Gleiche Version im Workflow auf GitHub.
-REM REFDIR    = portable KeePass-Kopie in genau dieser Version (auch fuer Screenshots)
+REM REFDIR    = portable KeePass-Kopie in genau dieser Version
 REM EXTRAREFS = zusaetzliche Verweise (hier KeePass.exe aus REFDIR)
 REM Abweichung von der Vorlage: Plugin-DLL in Bin statt EXE, kein Icon,
 REM danach Kopie in den KeePass-Plugins-Ordner und Start von KeePass
@@ -129,24 +130,22 @@ COPY /Y "%DLL%" "%KPDIR%\Plugins\%NAME%.dll" >NUL
 IF ERRORLEVEL 1 GOTO :ERR_COPY
 ECHO Kopiert nach: %KPDIR%\Plugins\%NAME%.dll
 
-REM Projektspezifisch: Screenshots fuer GitHub aus Demo-Daten (hell und dunkel) nach Screenshots,
-REM in einer eigenen portablen KeePass-Kopie (Design\KeePass-Portable, kommt nicht auf GitHub);
-REM nur auf Nachfrage: ohne Antwort nach 10 Sekunden Nein, bei /nopause nie
-SET "PORTKP=%REFDIR%"
-IF /I "%~1"=="/nopause" GOTO :NOSHOTS
-IF NOT EXIST "%PORTKP%\KeePass.exe" GOTO :NOSHOTS
+REM Auswahl am Ende: ohne Antwort nach 10 Sekunden nur ein Testbau, bei /nopause immer.
+REM Bilder fuer GitHub und Pruefung laufen in der Test-VM mit der DLL aus Bin, nicht mehr auf diesem PC.
+REM Ein Paket gibt es hier nicht: Das ZIP baut der Workflow auf GitHub.
+SET "VMTEST="
+IF /I "%~1"=="/nopause" GOTO :NOVMTEST
 ECHO.
-CHOICE /C JN /T 10 /D N /M "Screenshots fuer GitHub erstellen (nach 10 s automatisch Nein)"
-IF ERRORLEVEL 2 GOTO :NOSHOTS
-IF NOT EXIST "%PORTKP%\Plugins" MKDIR "%PORTKP%\Plugins"
-COPY /Y "%DLL%" "%PORTKP%\Plugins\%NAME%.dll" >NUL
-ECHO Erstelle Screenshots (bitte Maus und Tastatur kurz nicht benutzen) ...
-START "" /WAIT "%CD%\%PORTKP%\KeePass.exe" "-fluent-screenshots:%CD%\Screenshots"
-IF EXIST "Screenshots\Fehler.txt" (ECHO Hinweis: Screenshots fehlgeschlagen - siehe Screenshots\Fehler.txt) ELSE (ECHO Screenshots erstellt.)
-:NOSHOTS
+ECHO   1  Nur Testbau
+ECHO   2  Release: danach Bilder und Pruefung in der Test-VM
+CHOICE /C 12 /T 10 /D 1 /N /M "Auswahl (nach 10 s automatisch 1): "
+REM Scheitert die Auswahl selbst (Rueckgabe 255), nur ein Testbau
+IF ERRORLEVEL 3 GOTO :NOVMTEST
+IF ERRORLEVEL 2 SET "VMTEST=1"
+:NOVMTEST
 
 REM Sicherung: komplettes Projekt nach Backup\<Projekt> v<Version>
-REM (ohne die portable KeePass-Kopie fuer die Screenshots)
+REM (ohne die portable KeePass-Kopie)
 SET "BAKDIR=Backup\%NAME% v%VER%"
 ECHO.
 ECHO Sichere nach %BAKDIR% ...
@@ -157,6 +156,19 @@ ECHO Gesichert.
 REM Projektspezifisch: KeePass ueber den Explorer starten (ohne Administratorrechte)
 ECHO KeePass wird gestartet ...
 START "" explorer.exe "%KPDIR%\KeePass.exe"
+
+REM Release: Test-VM ebenfalls ueber den Explorer starten, VMware soll keine Administratorrechte bekommen
+IF NOT DEFINED VMTEST GOTO :Ende
+SET "VMSTART=%~dp0..\Globale Vorgaben\Werkzeuge\Test-VM KeePass.bat"
+IF NOT EXIST "%VMSTART%" GOTO :NOVM
+ECHO.
+ECHO Test-VM wird gestartet: Bilder und Pruefung laufen dort von selbst.
+START "" explorer.exe "%VMSTART%"
+GOTO :Ende
+
+:NOVM
+ECHO.
+SET "OFFEN=1"& ECHO Hinweis: Test-VM KeePass.bat nicht gefunden. Die DLL ist fertig, Bilder und Pruefung fehlen noch.
 GOTO :Ende
 
 :ELEVATE
@@ -240,5 +252,13 @@ ECHO Sicherung fehlgeschlagen.
 
 :Ende
 ECHO.
-IF /I NOT "%~1"=="/nopause" PAUSE
+REM Ohne Fehler und Hinweise schliesst sich das Fenster nach 10 Sekunden, sonst bleibt es offen
+IF /I "%~1"=="/nopause" GOTO :Schluss
+IF NOT "%RESULT%"=="0" SET "OFFEN=1"
+IF DEFINED OFFEN PAUSE
+IF DEFINED OFFEN GOTO :Schluss
+ECHO Fertig. Dieses Fenster schliesst sich nach 10 Sekunden, mit einer Taste sofort.
+"%SystemRoot%\System32\timeout.exe" /T 10 >NUL
+
+:Schluss
 ENDLOCAL & EXIT /B %RESULT%

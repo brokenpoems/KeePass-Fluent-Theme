@@ -22,6 +22,9 @@ namespace FluentTheme
 		private readonly HashSet<ToolStripItem> m_edgeItems = new HashSet<ToolStripItem>();
 		private float m_s = 1f;
 
+		/// <summary>Abstand vom Fensterrand zum Feld unter der Maus, an allen vier Seiten (× Skalierung).</summary>
+		internal const int HoverGap = 5;
+
 		// „Weitere Befehle“ im Kontextmenü öffnet das Menü „Eintrag“ der Menüleiste – KeePass zeigt es
 		// dann unter der Menüleiste an. Wir merken uns, wo im Kontextmenü geklickt wurde.
 		private Point m_ctxClickPt = Point.Empty;
@@ -232,7 +235,10 @@ namespace FluentTheme
 			}
 			if(first == null) return;
 
-			int top = D(6), bottom = D(6); // oben und unten gleich (globale Vorgabe: 6 × Skalierung)
+			// Oben und unten derselbe Abstand vom Fensterrand zum Feld unter der Maus wie links und
+			// rechts. Abzuziehen sind die 2 px, die WinForms im Menü immer frei lässt (nicht skaliert),
+			// und der 1 px, um den FluentRenderer das Feld kleiner zeichnet als den Eintrag.
+			int top = Math.Max(0, D(HoverGap) - 3), bottom = top;
 			Padding pf = new Padding(0, top, 0, ((first == last) ? bottom : 0));
 			if(first.Margin != pf) first.Margin = pf;
 			m_edgeItems.Add(first);

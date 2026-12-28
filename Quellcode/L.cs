@@ -66,6 +66,7 @@ namespace FluentTheme
 			s_languages = new Language[] {
 				new Language("de", "Deutsch", null),
 				new Language("en", "English", En()),
+				new Language("fr", "Français", Fr()),
 				new Language("pt-BR", "Português (Brasil)", PtBR()),
 				new Language("zh-Hans", "简体中文", ZhHans())
 			};
@@ -220,10 +221,14 @@ namespace FluentTheme
 			return string.Format(CultureInfo.CurrentCulture, T(de, context), args);
 		}
 
-		/// <summary>Datum: deutsch TT.MM.JJJJ, sonst JJJJ-MM-TT (eindeutig in jeder Sprache).</summary>
+		/// <summary>Datum: deutsch TT.MM.JJJJ, französisch und brasilianisches Portugiesisch TT/MM/JJJJ,
+		/// sonst JJJJ-MM-TT.</summary>
 		public static string Date(DateTime value)
 		{
-			return value.ToString(German ? "dd.MM.yyyy" : "yyyy-MM-dd", CultureInfo.InvariantCulture);
+			string f = "yyyy-MM-dd";
+			if(German) f = "dd.MM.yyyy";
+			else if((s_cur.Code == "fr") || (s_cur.Code == "pt-BR")) f = "dd'/'MM'/'yyyy";
+			return value.ToString(f, CultureInfo.InvariantCulture);
 		}
 
 		/// <summary>Datum mit Uhrzeit (HH:mm), Datum wie Date.</summary>

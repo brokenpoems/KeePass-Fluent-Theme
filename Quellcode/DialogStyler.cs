@@ -127,7 +127,7 @@ namespace FluentTheme
 		public void Style(Form f)
 		{
 			if((f == null) || (f == m_main) || f.IsDisposed || (m_p == null)) return;
-			if(f is AboutDialog) return; // gestaltet sich selbst
+			if((f is AboutDialog) || (f is FluentDialog)) return; // gestalten sich selbst
 			if(!m_styled.Add(f)) return;
 			f.Disposed += OnFormDisposed;
 			f.HandleCreated += OnFormHandleCreated;

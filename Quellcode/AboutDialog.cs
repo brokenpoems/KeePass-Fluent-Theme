@@ -111,7 +111,7 @@ namespace FluentTheme
 			// ---------- Karte mit Eckdaten ----------
 			InfoCard card = new InfoCard(p, k);
 			card.Location = new Point(S(24), y);
-			card.Size = new Size(W - S(48), S(192));
+			card.Size = new Size(W - S(48), S(218));
 			card.Padding = new Padding(S(24), S(18), S(24), S(18));
 			TableLayoutPanel table = new TableLayoutPanel();
 			table.Dock = DockStyle.Fill;
@@ -136,7 +136,8 @@ namespace FluentTheme
 			catch(Exception) { }
 
 			AddRow(table, tip, L.T("Entwickler"), Author);
-			AddRow(table, tip, L.T("Übersetzung"), "Português (Brasil): Wanderlei Hüttel");
+			AddRow(table, tip, L.T("Übersetzung"), "Français: bibi9907");
+			AddRow(table, tip, string.Empty, "Português (Brasil): Wanderlei Hüttel");
 			AddRow(table, tip, string.Empty, "简体中文: brokenpoems");
 			AddRow(table, tip, L.T("Erstellt"), built);
 			AddRow(table, tip, L.T("Farbschema"), scheme);
@@ -285,6 +286,9 @@ namespace FluentTheme
 		/// (MsgDialog) und vom Fehlerbericht (ReportDialog) verwendet.</summary>
 		internal sealed class InfoButton : Button
 		{
+			// Symbole ohne Entsprechung in IconFactory: ohne die Symbolschrift bleibt nur der Text
+			private static readonly string[] s_glyphOnly = new string[] { "copy", "apply", "selectall", "clear", "add" };
+
 			private readonly Palette m_p;
 			private readonly float k;
 			private readonly bool m_primary;
@@ -304,7 +308,7 @@ namespace FluentTheme
 					m_glyphFont = TryFont("Segoe Fluent Icons", 16f * k, FontStyle.Regular, GraphicsUnit.Pixel);
 					if(m_glyphFont == null) // Windows 10: gleiche Zeichen in der Vorgängerschrift
 						m_glyphFont = TryFont("Segoe MDL2 Assets", 16f * k, FontStyle.Regular, GraphicsUnit.Pixel);
-					if((m_glyphFont == null) && (m_icon == "copy")) m_icon = null; // nicht in IconFactory
+					if((m_glyphFont == null) && (Array.IndexOf(s_glyphOnly, m_icon) >= 0)) m_icon = null; // nicht in IconFactory
 				}
 				this.Text = text;
 				SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -370,6 +374,10 @@ namespace FluentTheme
 					case "globe": return "\uE774";
 					case "open": return "\uE838"; // Ordner
 					case "copy": return "\uE8C8";
+					case "apply": return "\uE73E"; // Haken
+					case "selectall": return "\uE8B3";
+					case "clear": return "\uE8E6";
+					case "add": return "\uE710";
 					default: return string.Empty;
 				}
 			}

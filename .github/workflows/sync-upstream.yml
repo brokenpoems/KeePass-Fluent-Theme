@@ -9,7 +9,7 @@ name: Sync upstream
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 3 * * 1'
+    - cron: '0 3 * * *'
 
 permissions:
   contents: write
@@ -95,23 +95,8 @@ jobs:
               exit 1
             fi
 
-            # Only keepass.version conflicts: bump the fork version above both sides.
-            upstream_ver=$(git show "${UPSTREAM_REF}:keepass.version" | tr -d '\r' | sed -n 's/^Fluent Theme:\([0-9][0-9]*\)\.\([0-9][0-9]*\).*$/\1 \2/p' | head -n1)
-            head_ver=$(git show "HEAD:keepass.version" | tr -d '\r' | sed -n 's/^Fluent Theme:\([0-9][0-9]*\)\.\([0-9][0-9]*\).*$/\1 \2/p' | head -n1)
-            if [ -z "$upstream_ver" ] || [ -z "$head_ver" ] || [ "${upstream_ver% *}" != "${head_ver% *}" ]; then
-              echo "::error::Cannot compute next version (upstream='${upstream_ver}', fork='${head_ver}'). Resolve keepass.version manually."
-              git merge --abort
-              exit 1
-            fi
-            up_minor=${upstream_ver#* }
-            head_minor=${head_ver#* }
-            next_minor=$(( (up_minor > head_minor ? up_minor : head_minor) + 1 ))
-            next_ver="${upstream_ver% *}.${next_minor}"
-            datever=$(date -u +%Y.%m%d)
-            printf ":\nFluent Theme:%s\nFluent Theme Build:%s.%s\n:\n" "$next_ver" "$next_ver" "$datever" > keepass.version
-            git add keepass.version
-            echo "keepass.version -> ${next_ver} (build ${next_ver}.${datever})"
-            version_note="Bumped \`keepass.version\` to \`${next_ver}\` (build \`${next_ver}.${datever}\`)."
+            git restore --source="$UPSTREAM_REF" --staged --worktree -- keepass.version
+            version_note='Resolved keepass.version using the upstream version and build.'
           fi
 
           git commit -m "$MERGE_MSG"

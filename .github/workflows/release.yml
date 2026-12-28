@@ -10,17 +10,14 @@ on:
   schedule:
     - cron: '0 4 * * *'   # Täglich um 04:00 UTC prüfen
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Bestimmte Version manuell freigeben (z. B. 1.90, optional; leer = Upstream automatisch pruefen)'
-        required: false
-        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
+    concurrency: upstream-release
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -37,18 +34,9 @@ jobs:
         run: |
           [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 
-          $manualVer = '${{ inputs.version }}'.Trim().TrimStart('v')
-          if ($manualVer) {
-            Write-Host "Manuelle Freigabe fuer Version: $manualVer"
-            "should_release=true" >> $env:GITHUB_OUTPUT
-            "version=$manualVer" >> $env:GITHUB_OUTPUT
-            "tag=v$manualVer" >> $env:GITHUB_OUTPUT
-            "title=Fluent Theme $manualVer" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-
           # Vorhandene Release-Tags in diesem Fork
           $myTags = @(gh release list -R "${{ github.repository }}" --limit 200 --json tagName --jq '.[].tagName')
+          if ($LASTEXITCODE -ne 0) { throw 'Release-Abfrage fehlgeschlagen' }
           Write-Host "Releases in diesem Fork ($($myTags.Count)): $($myTags -join ', ')"
 
           # Neuestes Release im Upstream-Repository abrufen (nicht Prerelease, nicht Draft)
@@ -76,8 +64,17 @@ jobs:
             exit 0
           }
 
-          $ver = $upTag.TrimStart('v')
-          $title = if ($upstreamLatest.name) { $upstreamLatest.name } else { "Fluent Theme $ver" }
+          if ($upTag -cnotmatch '^v[0-9]+\.[0-9]+$') { throw 'Ungueltiger Upstream-Tag' }
+          $ver = $upTag.Substring(1)
+          $versionFile = Get-Content keepass.version
+          if ($versionFile -notcontains "Fluent Theme:$ver") {
+            Write-Host "Warte auf Sync upstream fuer $upTag."
+            exit 0
+          }
+          $buildLine = $versionFile -match "^Fluent Theme Build:$([regex]::Escape($ver))\.\d+\.\d+$"
+          if ($buildLine.Count -ne 1) { throw 'Ungueltige Build-Version' }
+          "full=$($buildLine[0].Split(':')[1])" >> $env:GITHUB_OUTPUT
+          $title = if ($upstreamLatest.name) { $upstreamLatest.name -replace '[\r\n]', ' ' } else { "Fluent Theme $ver" }
 
           Write-Host "Neues Release erkannt: $upTag -> wird gebaut und veroeffentlicht."
           "should_release=true" >> $env:GITHUB_OUTPUT
@@ -98,30 +95,17 @@ jobs:
 
       - name: Release bauen und veroeffentlichen
         if: steps.check.outputs.should_release == 'true'
+        env:
+          RELEASE_TITLE: ${{ steps.check.outputs.title }}
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
           $ver = '${{ steps.check.outputs.version }}'
           $tag = '${{ steps.check.outputs.tag }}'
-          $title = '${{ steps.check.outputs.title }}'
+          $title = $env:RELEASE_TITLE
           Write-Host "==== Baue Release $tag ($title) ===="
 
-          # 1. Vollstaendige Versionsnummer ermitteln
-          $full = $null
-          if (Test-Path keepass.version) {
-            $kvVer = $null; $kvBuild = $null
-            foreach ($line in Get-Content keepass.version) {
-              if ($line -match '^Fluent Theme:\s*(.+)$') { $kvVer = $Matches[1].Trim() }
-              elseif ($line -match '^Fluent Theme Build:\s*(.+)$') { $kvBuild = $Matches[1].Trim() }
-            }
-            if ($kvVer -eq $ver -and $kvBuild -match '^\d+\.\d+\.\d+\.\d+$') {
-              $full = $kvBuild
-            }
-          }
-          if (-not $full) {
-            $today = (Get-Date).ToUniversalTime().ToString('yyyy.MMdd')
-            $full = "$ver.$today"
-          }
+          $full = '${{ steps.check.outputs.full }}'
           Write-Host "Kurzversion: $ver / Build: $full"
 
           # 2. DLL kompilieren

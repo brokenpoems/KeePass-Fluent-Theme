@@ -17,7 +17,7 @@ Autor: Günther Schoder · [www.westmc002.de](https://www.westmc002.de)
 
 Modernes Windows-11-Design für [KeePass 2.x](https://keepass.info/) – Hell/Dunkel, Windows-Akzentfarbe, Detailansicht mit Karten, Anzeige von TOTP-Einmalcodes und Ablauf-Hinweisen. Das gewohnte KeePass-Layout bleibt erhalten: Gruppenbaum links, Eintragsliste rechts, Detailansicht darunter.
 
-Das Plugin spricht **Deutsch, Englisch, brasilianisches Portugiesisch und vereinfachtes Chinesisch**: automatisch wie KeePass oder fest eingestellt unter **Extras › Fluent-Design › Sprache**. Weitere Sprachen kommen dazu, wenn jemand eine Übersetzung beisteuert – Angebote gern als [Issue](https://github.com/WestMc002/KeePass-Fluent-Theme/issues).
+Das Plugin spricht **Deutsch, Englisch, Französisch, brasilianisches Portugiesisch und vereinfachtes Chinesisch**: automatisch wie KeePass oder fest eingestellt unter **Extras › Fluent-Design › Sprache**. Weitere Sprachen kommen dazu, wenn jemand eine Übersetzung beisteuert – Angebote gern als [Issue](https://github.com/WestMc002/KeePass-Fluent-Theme/issues).
 
 ## Funktionen
 
@@ -41,6 +41,8 @@ Das Plugin spricht **Deutsch, Englisch, brasilianisches Portugiesisch und verein
 - Höhe der Detailansicht passt sich **automatisch** an den Eintrag an
 - **Kartenbreiten verstellbar:** Lücke zwischen den Karten mit der Maus ziehen; Doppelklick macht sie wieder gleich breit
 - **Gestaltete KeePass-Dialoge:** Kopfbereich, Registerkarten, Inhalt auf einer Karte, einheitliche Eingabefelder mit Akzentlinie, Qualitätsbalken in Ampelfarben, Knöpfe – gilt für alle KeePass-Dialoge (Eintrag, Gruppe, Optionen, Passwort-Generator …), mit demselben Fensterrahmen wie das Hauptfenster; auch Registerkarten anderer Plugins werden gestaltet
+- **Icons aus Ordner aktualisieren** (Menü **Extras**, bei geöffneter Datenbank): ersetzt benutzerdefinierte Icons durch gleichnamige Bilder aus einem Ordner (PNG, ICO, JPG, BMP, GIF). Eine Vorschau zeigt altes und neues Bild; geändert wird erst mit „Übernehmen“, gespeichert wird nicht automatisch. Mögliche Dubletten wie „GitHub1“ und Icons, die nur noch in Chronik oder Papierkorb vorkommen, werden nur ersetzt, wenn man sie selbst anhakt. Heißt die Datei anders („Benutzer 1“ statt „Benutzer“), lässt sie sich per Rechtsklick zuordnen; dort steht auch, welche Einträge und Gruppen das Icon verwenden.
+- **Icon für mehrere Gruppen setzen** (Menü **Extras**, Menü **Gruppe** oder Rechtsklick im Gruppenbaum): weist ein eingebautes Symbol, ein vorhandenes eigenes Icon oder eine Bilddatei vielen Gruppen auf einmal zu, mit Suche und Filter. Einträge bleiben unberührt; ein neues Bild liegt nur einmal in der Datenbank.
 
 Alle Einstellungen: **Extras › Fluent-Design**. Dort lässt sich das Design auch ausschalten (KeePass-Standard, nach einem Neustart von KeePass). Hält man beim Öffnen des Menüs die Umschalttaste gedrückt, erscheinen zusätzlich die **Entwickleroptionen** – Schalter zum Eingrenzen von Darstellungsproblemen, normalerweise nicht nötig.
 
@@ -105,6 +107,7 @@ Die Bilder zeigen die deutsche Oberfläche mit einer Demo-Datenbank.
 
 ## Dank
 
+- bibi9907 – französische Übersetzung ([Issue #17](https://github.com/WestMc002/KeePass-Fluent-Theme/issues/17))
 - Wanderlei Hüttel – brasilianisch-portugiesische Übersetzung ([Issue #14](https://github.com/WestMc002/KeePass-Fluent-Theme/issues/14))
 - brokenpoems – chinesische Übersetzung und Unterstützung für KeeTrayTOTP und Steam Guard ([PR #15](https://github.com/WestMc002/KeePass-Fluent-Theme/pull/15))
 

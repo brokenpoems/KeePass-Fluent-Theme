@@ -19,6 +19,7 @@ namespace FluentTheme
 		// Nachrichten, mit denen sich die Tab-Leiste ändert (Tab hinzugefügt/entfernt, Symbolliste …)
 		private const int TCM_SETIMAGELIST = 0x1303;
 		private const int TCM_SETITEMA = 0x1306;
+		private const int TCM_SETPADDING = 0x132B;
 		private const int TCM_INSERTITEMA = 0x1307;
 		private const int TCM_DELETEITEM = 0x1308;
 		private const int TCM_DELETEALLITEMS = 0x1309;
@@ -205,6 +206,9 @@ namespace FluentTheme
 			m_font = font;
 			m_fontSel = fontSel;
 			m_active = true;
+			// Tabs mit Datenbank-Farbe, die es schon gibt: Platz neu bemessen (siehe WndProc)
+			if(!this.Underline && m_tc.IsHandleCreated && (m_tc.ImageList != null))
+				SendMessage(m_tc.Handle, TCM_SETIMAGELIST, IntPtr.Zero, m_tc.ImageList.Handle);
 			m_tc.Invalidate();
 		}
 
@@ -313,7 +317,15 @@ namespace FluentTheme
 				// Windows erklärt danach nur einen Teil der Leiste für ungültig; die Trennlinie liefe
 				// dann nur bis zum neuen Tab. Deshalb alles neu zeichnen.
 				int before = StripBottom();
-				if((m.Msg == TCM_SETIMAGELIST) && m_hideIcons) m.LParam = IntPtr.Zero;
+				if((m.Msg == TCM_SETIMAGELIST) && !this.Underline)
+				{
+					// Hauptfenster: KeePass setzt Symbole nur bei Datenbanken mit eigener Farbe, so groß wie
+					// der Tab. Gezeichnet wird hier ein kleiner Punkt – statt des Symbols nur dafür Platz.
+					int px = ((m.LParam != IntPtr.Zero) ? D(19) : m_tc.Padding.X);
+					SendMessage(m_tc.Handle, TCM_SETPADDING, IntPtr.Zero, new IntPtr((m_tc.Padding.Y << 16) | px));
+					m.LParam = IntPtr.Zero;
+				}
+				else if((m.Msg == TCM_SETIMAGELIST) && m_hideIcons) m.LParam = IntPtr.Zero;
 				base.WndProc(ref m);
 				try
 				{
@@ -613,6 +625,16 @@ namespace FluentTheme
 			}
 		}
 
+		/// <summary>Benutzerdefinierte Farbe der Datenbank (Datenbankeinstellungen); leer, wenn keine
+		/// gesetzt oder die Datenbank gesperrt ist – wie bei KeePass.</summary>
+		private static Color DatabaseColor(TabPage tp)
+		{
+			KeePass.UI.PwDocument doc = (tp.Tag as KeePass.UI.PwDocument);
+			if((doc == null) || (doc.Database == null) || !doc.Database.IsOpen) return Color.Empty;
+			Color c = doc.Database.Color;
+			return ((c.A == 0) ? Color.Empty : Color.FromArgb(255, c));
+		}
+
 		private void PaintAll(IntPtr hdc)
 		{
 			Rectangle cr = m_tc.ClientRectangle;
@@ -631,9 +653,14 @@ namespace FluentTheme
 					return;
 				}
 
+				// Alle Flächen so weit nach rechts, dass die erste mit den Karten darunter beginnt (D(6) vom
+				// Rand); höchstens D(2), damit jede Fläche in ihrem anklickbaren Bereich bleibt
+				int dx = ((m_tc.TabCount > 0) ? Math.Max(0, Math.Min(D(2), D(6) - D(2) - m_tc.GetTabRect(0).Left)) : 0);
+
 				for(int i = 0; i < m_tc.TabCount; ++i)
 				{
 					Rectangle r = m_tc.GetTabRect(i);
+					r.X += dx;
 					bool sel = (i == m_tc.SelectedIndex);
 					// KeePass legt die Höhe der Leiste fest; die Tabs können unten darüber hinausragen.
 					// Die Fläche deshalb an der sichtbaren Höhe ausrichten, oben und unten gleicher Abstand.
@@ -646,9 +673,33 @@ namespace FluentTheme
 						Gfx.Fill(g, pill, D(6), Palette.Blend(m_p.Bg, m_p.Text, m_p.Dark ? 0.08 : 0.05));
 
 					string text = m_tc.TabPages[i].Text;
-					TextRenderer.DrawText(g, text, sel ? m_fontSel : m_font, pill, sel ? m_p.Text : m_p.Sub,
-						TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-						TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+					Font fnt = (sel ? m_fontSel : m_font);
+					Color fc = (sel ? m_p.Text : m_p.Sub);
+					Color db = DatabaseColor(m_tc.TabPages[i]);
+					if(db.IsEmpty)
+					{
+						TextRenderer.DrawText(g, text, fnt, pill, fc,
+							TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+							TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+						continue;
+					}
+
+					// Punkt in der Datenbank-Farbe vor dem Namen, beides zusammen mittig
+					const TextFormatFlags tfn = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+						TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+					int dot = D(11), gap = D(7), pad = D(6);
+					int tw = TextRenderer.MeasureText(g, text, fnt, new Size(int.MaxValue, pill.Height), tfn).Width;
+					// D(1): Ausgleich, die gemessene Textbreite enthält hinten etwas Luft
+					int x = pill.Left + Math.Max(pad, (pill.Width - dot - gap - tw) / 2 + D(1));
+					Rectangle rd = new Rectangle(x, pill.Top + (pill.Height - dot) / 2, dot, dot);
+					System.Drawing.Drawing2D.SmoothingMode sm = g.SmoothingMode;
+					g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+					using(SolidBrush b = new SolidBrush(db)) { g.FillEllipse(b, rd); }
+					// Feiner Rand, damit auch sehr helle und sehr dunkle Farben zu erkennen sind
+					using(Pen pen = new Pen(Color.FromArgb(70, m_p.Text), Math.Max(1f, m_s))) { g.DrawEllipse(pen, rd); }
+					g.SmoothingMode = sm;
+					Rectangle rt = Rectangle.FromLTRB(rd.Right + gap, pill.Top, Math.Max(rd.Right + gap + 1, pill.Right - D(3)), pill.Bottom);
+					TextRenderer.DrawText(g, text, fnt, rt, fc, tfn);
 				}
 
 				bg.Render();

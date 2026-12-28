@@ -17,7 +17,7 @@ Author: Günther Schoder · [www.westmc002.de](https://www.westmc002.de)
 
 Modern Windows 11 look for [KeePass 2.x](https://keepass.info/) – light/dark mode, Windows accent color, entry details as cards, display of TOTP one-time codes and expiry hints. The familiar KeePass layout stays: group tree on the left, entry list on the right, entry details below.
 
-The plugin speaks **German, English, Brazilian Portuguese and Simplified Chinese**: automatically like KeePass, or set permanently under **Tools › Fluent Design › Language**. More languages are added when someone contributes a translation – offers are welcome as an [issue](https://github.com/WestMc002/KeePass-Fluent-Theme/issues).
+The plugin speaks **German, English, French, Brazilian Portuguese and Simplified Chinese**: automatically like KeePass, or set permanently under **Tools › Fluent Design › Language**. More languages are added when someone contributes a translation – offers are welcome as an [issue](https://github.com/WestMc002/KeePass-Fluent-Theme/issues).
 
 ## Features
 
@@ -41,6 +41,8 @@ The plugin speaks **German, English, Brazilian Portuguese and Simplified Chinese
 - The height of the entry details **adapts automatically** to the entry
 - **Adjustable card widths:** drag the gap between the cards; double-click resets to equal widths
 - **Restyled KeePass dialogs:** header, tabs, content on a card, consistent input fields with accent line, quality bar in traffic-light colors, buttons – for all KeePass dialogs (entry, group, options, password generator …), with the same window frame as the main window; tabs added by other plugins are styled too
+- **Update icons from folder** (menu **Tools**, with an open database): replaces custom icons with images of the same name from a folder (PNG, ICO, JPG, BMP, GIF). A preview shows the old and the new image; nothing is changed until you click “Apply”, and the database is not saved automatically. Possible duplicates such as “GitHub1” and icons that are only used in the history or the recycle bin are replaced only if you tick them yourself. If the file has a different name (“User 1” instead of “User”), assign it with a right-click; the same menu shows which entries and groups use the icon.
+- **Set icon for several groups** (menu **Tools**, menu **Group** or right-click in the group tree): assigns a built-in icon, an existing custom icon or an image file to many groups at once, with search and filter. Entries are not touched; a new image is stored in the database only once.
 
 All settings: **Tools › Fluent Design**. There you can also turn the design off (KeePass default, after a restart of KeePass). If you hold down Shift while opening the menu, the **developer options** also appear – switches for narrowing down display problems, normally not needed.
 
@@ -105,6 +107,7 @@ The screenshots show the German interface with a demo database.
 
 ## Thanks
 
+- bibi9907 – French translation ([issue #17](https://github.com/WestMc002/KeePass-Fluent-Theme/issues/17))
 - Wanderlei Hüttel – Brazilian Portuguese translation ([issue #14](https://github.com/WestMc002/KeePass-Fluent-Theme/issues/14))
 - brokenpoems – Chinese translation and support for KeeTrayTOTP and Steam Guard ([PR #15](https://github.com/WestMc002/KeePass-Fluent-Theme/pull/15))
 

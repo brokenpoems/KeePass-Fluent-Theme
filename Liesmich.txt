@@ -79,6 +79,18 @@ Funktionen
 - Höhe der Detailansicht passt sich automatisch an den Eintrag an
 - Breite der drei Karten in der Detailansicht mit der Maus verstellbar
   (Lücke zwischen den Karten ziehen, Doppelklick = wieder gleich breit)
+- Icons aus Ordner aktualisieren (Menü Extras, bei geöffneter Datenbank):
+  ersetzt benutzerdefinierte Icons durch gleichnamige Bilder aus einem
+  Ordner (PNG, ICO, JPG, BMP, GIF). Eine Vorschau zeigt altes und neues
+  Bild; geändert wird erst mit "Übernehmen". Die Datenbank wird nicht
+  automatisch gespeichert. Es werden keine Icons angelegt oder gelöscht.
+  Heißt die Datei anders ("Benutzer 1" statt "Benutzer"), lässt sie sich
+  per Rechtsklick auf die Zeile zuordnen; dort steht auch, welche
+  Einträge und Gruppen das Icon verwenden.
+- Icon für mehrere Gruppen setzen (Menü Extras, Menü Gruppe oder
+  Rechtsklick im Gruppenbaum): weist ein eingebautes Symbol, ein
+  vorhandenes eigenes Icon oder eine Bilddatei vielen Gruppen auf einmal
+  zu, mit Suche und Filter. Einträge bleiben unberührt.
 - Info-Fenster: Klick auf "Fluent Theme x.y" unten rechts in der Statusleiste
   (oder Extras > Fluent-Design > Info über Fluent Theme)
 
@@ -104,9 +116,10 @@ Alle Einstellungen stehen im Menü Extras > Fluent-Design:
   Fenster, die danach geöffnet werden)
 - Moderne Symbole in der Symbolleiste
 - Version in der Statusleiste (ein- oder ausblenden)
-- Sprache: Automatisch, Deutsch, English, brasilianisches Portugiesisch
-  oder vereinfachtes Chinesisch (gilt nach einem Neustart von KeePass;
-  weitere Sprachen erscheinen hier, sobald es sie gibt)
+- Sprache: Automatisch, Deutsch, English, Français,
+  brasilianisches Portugiesisch oder vereinfachtes Chinesisch (gilt nach
+  einem Neustart von KeePass; weitere Sprachen erscheinen hier, sobald
+  es sie gibt)
 - Fehlerbericht kopieren (nur bei Problemen; zeigt den Bericht vorher an,
   Pfade, Benutzer- und Datenbanknamen sind standardmäßig gekürzt)
 - Fluent-Design ausschalten (KeePass-Standard; gilt nach einem Neustart
@@ -129,11 +142,14 @@ Hinweise
   Englisch. Unter Extras > Fluent-Design > Sprache lässt sich eine
   Sprache auch fest einstellen. Weitere Sprachen kommen dazu, wenn
   jemand eine Übersetzung beisteuert (Angebot gern als Issue auf GitHub).
+- Dank an bibi9907 für die französische Übersetzung.
 - Dank an Wanderlei Hüttel für die brasilianisch-portugiesische
   Übersetzung.
 - Dank an brokenpoems für die chinesische Übersetzung und die
   Unterstützung von KeeTrayTOTP und Steam Guard.
-- Das Plugin ändert keine Daten in der Datenbank, nur die Darstellung.
+- Das Plugin ändert nur die Darstellung und keine Daten in der Datenbank.
+  Einzige Ausnahmen: "Icons aus Ordner aktualisieren" und "Icon für
+  mehrere Gruppen setzen", jeweils erst nach Klick auf "Übernehmen".
 - Wie lange KeePass die Zwischenablage nach dem Kopieren behält,
   stellt man in KeePass selbst ein: Extras > Optionen > Sicherheit.
 - Bei Problemen: Extras > Fluent-Design > Fehlerbericht kopieren und
