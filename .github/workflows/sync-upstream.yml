@@ -4,7 +4,7 @@ name: Sync upstream
 # - Clean merges, and merges whose only conflict is keepass.version, are committed and pushed.
 # - Any other conflict aborts the merge, writes a report to the job summary and fails the run.
 #   Never resolve with `-X theirs`: it would drop fork-only code (DetailsPanel, PLGX, TOTP, zh-Hans).
-# - release.yml runs on schedule and checks for new upstream releases (or via manual workflow_dispatch).
+# - Every successful run triggers a Release check, even when main is already up to date.
 
 on:
   workflow_dispatch:
@@ -52,6 +52,7 @@ jobs:
               echo "## Sync upstream"
               echo ""
               echo "Already up to date: \`${UPSTREAM_REF}\` (\`${upstream_sha}\`) is contained in \`main\`."
+              echo "Release will check for a new upstream version after this run succeeds."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -109,7 +110,6 @@ jobs:
             if [ -n "$version_note" ]; then
               echo ""
               echo "$version_note"
-              echo ""
-              echo "New releases will be automatically published by \`release.yml\` when upstream releases a new version, or you can run \`release.yml\` manually."
             fi
+            echo "Release will check for a new upstream version after this run succeeds."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,5 @@
 # KeePass Fluent Theme - automatische Bereitstellung der FluentTheme Releases
-# Löst aus per Zeitplan (täglich) oder manuell per workflow_dispatch.
+# Nach erfolgreicher Synchronisierung, täglich oder manuell prüfen.
 # Prüft, ob im Upstream-Repository (WestMc002/KeePass-Fluent-Theme) neue Releases vorhanden sind,
 # die in diesem Fork noch fehlen. Wenn ja, werden DLL, ZIP und PLGX gebaut und ein neues Release
 # angelegt (Titel übernommen, Text leer, Anhänge: DLL + ZIP + PLGX).
@@ -7,6 +7,10 @@
 name: Release
 
 on:
+  workflow_run:
+    workflows: ['Sync upstream']
+    branches: [main]
+    types: [completed]
   schedule:
     - cron: '0 4 * * *'   # Täglich um 04:00 UTC prüfen
   workflow_dispatch:
@@ -16,7 +20,9 @@ permissions:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     concurrency: upstream-release
     runs-on: windows-latest
     env:
@@ -40,26 +46,16 @@ jobs:
           Write-Host "Releases in diesem Fork ($($myTags.Count)): $($myTags -join ', ')"
 
           # Neuestes Release im Upstream-Repository abrufen (nicht Prerelease, nicht Draft)
-          $upstreamLatest = $null
-          try {
-            $upstreamLatest = gh api "repos/$env:UPSTREAM_REPO/releases/latest" 2>$null | ConvertFrom-Json
-          } catch {
-            Write-Host "Konnte Upstream-Releases nicht abrufen oder keine vorhanden."
-            "should_release=false" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-
-          if (-not $upstreamLatest -or -not $upstreamLatest.tag_name) {
-            Write-Host "Kein gueltiges Upstream-Release gefunden."
-            "should_release=false" >> $env:GITHUB_OUTPUT
-            exit 0
+          $upstreamLatest = gh api "repos/$env:UPSTREAM_REPO/releases/latest" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $upstreamLatest.tag_name) {
+            throw 'Upstream-Release konnte nicht ermittelt werden.'
           }
 
           $upTag = $upstreamLatest.tag_name
           Write-Host "Neuestes Upstream-Release: $upTag ($($upstreamLatest.name), veroeffentlicht $($upstreamLatest.published_at))"
 
           if ($myTags -contains $upTag) {
-            Write-Host "Das neueste Upstream-Release ($upTag) ist in diesem Fork bereits veroeffentlicht. Kein neues Release erforderlich."
+            "Already published: $upTag. No release needed." >> $env:GITHUB_STEP_SUMMARY
             "should_release=false" >> $env:GITHUB_OUTPUT
             exit 0
           }
@@ -68,7 +64,7 @@ jobs:
           $ver = $upTag.Substring(1)
           $versionFile = Get-Content keepass.version
           if ($versionFile -notcontains "Fluent Theme:$ver") {
-            Write-Host "Warte auf Sync upstream fuer $upTag."
+            "Skipped $upTag because main has a different version. Waiting for sync." >> $env:GITHUB_STEP_SUMMARY
             exit 0
           }
           $buildLine = $versionFile -match "^Fluent Theme Build:$([regex]::Escape($ver))\.\d+\.\d+$"
