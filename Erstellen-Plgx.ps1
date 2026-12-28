@@ -103,6 +103,7 @@ $csprojTemplate = @'
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Accessibility" />
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
@@ -127,6 +128,19 @@ __COMPILE__
 
 $csproj = $csprojTemplate.Replace('__KEEPASS__', $KeePassExe).Replace('__COMPILE__', $compile)
 Set-Content -LiteralPath (Join-Path $stage ($name + '.csproj')) -Value $csproj -Encoding UTF8
+
+# Nur die Projektverweise verwenden: csc.rsp kann fehlende PLGX-Verweise verdecken.
+$csc = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+$refs = ([xml]$csproj).Project.ItemGroup.Reference | Where-Object { $_.Include } | ForEach-Object {
+	if ($_.HintPath) { '/r:' + $_.HintPath } else { '/r:' + $_.Include + '.dll' }
+}
+$checkDll = Join-Path $stageRoot 'CompileCheck.dll'
+try {
+	& $csc /nologo /noconfig /target:library /codepage:65001 "/out:$checkDll" $refs "$stage\*.cs"
+	if ($LASTEXITCODE -ne 0) { throw 'PLGX-Kompilierung fehlgeschlagen.' }
+} finally {
+	if (Test-Path -LiteralPath $checkDll) { Remove-Item -LiteralPath $checkDll -Force }
+}
 
 # PLGX erzeugen. Wichtig: Quellordner innerhalb des Projekts (nicht unter %TEMP%),
 # sonst schreibt KeePass Pfade mit "..\" in die PLGX-Datei und die Pruefung beim Laden schlaegt fehl.
