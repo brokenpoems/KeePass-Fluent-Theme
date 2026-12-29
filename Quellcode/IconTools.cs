@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -177,37 +178,72 @@ namespace FluentTheme
 
 		/// <summary>Pixel als vormultiplizierte Werte (B, G, R, A). Damit zählt die Farbe vollständig
 		/// durchsichtiger Pixel nicht.</summary>
-		private static byte[] Pixels(Image img)
+		internal static byte[] Pixels(Image img)
 		{
-			using(Bitmap bmp = new Bitmap(img.Width, img.Height, PixelFormat.Format32bppArgb))
+			byte[] pb;
+			Bitmap src = (img as Bitmap);
+			if((src != null) && (src.PixelFormat == PixelFormat.Format32bppArgb)) pb = Lock(src);
+			else
 			{
-				Bitmap src = (img as Bitmap);
-				bool own = ((src == null) || (src.PixelFormat != PixelFormat.Format32bppArgb));
-				if(own)
+				using(Bitmap bmp = new Bitmap(img.Width, img.Height, PixelFormat.Format32bppArgb))
 				{
 					using(Graphics g = Graphics.FromImage(bmp))
 					{
 						g.Clear(Color.Transparent);
 						g.DrawImage(img, new Rectangle(0, 0, bmp.Width, bmp.Height));
 					}
-					src = bmp;
+					pb = Lock(bmp);
 				}
-				int w = src.Width, h = src.Height;
-				byte[] pb = new byte[w * h * 4];
-				BitmapData bd = src.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-				try
-				{
-					for(int y = 0; y < h; ++y)
-						Marshal.Copy(new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), pb, y * w * 4, w * 4);
-				}
-				finally { src.UnlockBits(bd); }
-				for(int i = 0; i < pb.Length; i += 4)
-				{
-					int a = pb[i + 3];
-					for(int c = 0; c < 3; ++c) pb[i + c] = (byte)((pb[i + c] * a + 127) / 255);
-				}
-				return pb;
 			}
+			for(int i = 0; i < pb.Length; i += 4)
+			{
+				int a = pb[i + 3];
+				for(int c = 0; c < 3; ++c) pb[i + c] = (byte)((pb[i + c] * a + 127) / 255);
+			}
+			return pb;
+		}
+
+		/// <summary>Pixel unverändert (B, G, R, A), ohne Umzeichnen.</summary>
+		private static byte[] Lock(Bitmap bmp)
+		{
+			int w = bmp.Width, h = bmp.Height;
+			byte[] pb = new byte[w * h * 4];
+			BitmapData bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+			try
+			{
+				for(int y = 0; y < h; ++y)
+					Marshal.Copy(new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), pb, y * w * 4, w * 4);
+			}
+			finally { bmp.UnlockBits(bd); }
+			return pb;
+		}
+
+		/// <summary>Genau gleiche Pixel, ohne Toleranz. Nur die Farbe vollständig durchsichtiger Pixel
+		/// zählt nicht. Für alles, was danach ein Icon löscht. Im Zweifel false.</summary>
+		internal static bool IdenticalImage(byte[] pngA, byte[] pngB)
+		{
+			if((pngA == null) || (pngB == null)) return false;
+			try
+			{
+				// Nicht über GfxUtil.LoadImage: Das zeichnet das Bild um und rundet dabei halb
+				// durchsichtige Pixel, Unterschiede gingen verloren
+				using(MemoryStream ma = new MemoryStream(pngA, false))
+				using(MemoryStream mb = new MemoryStream(pngB, false))
+				using(Bitmap a = new Bitmap(ma))
+				using(Bitmap b = new Bitmap(mb))
+				{
+					if(a.Size != b.Size) return false;
+					byte[] pa = Lock(a), pb = Lock(b);
+					for(int i = 0; i < pa.Length; i += 4)
+					{
+						if(pa[i + 3] != pb[i + 3]) return false;
+						if(pa[i + 3] == 0) continue;
+						for(int c = 0; c < 3; ++c) if(pa[i + c] != pb[i + c]) return false;
+					}
+					return true;
+				}
+			}
+			catch(Exception) { return false; }
 		}
 
 		/// <summary>Gleiche Maße und gleiche Pixel samt Transparenz. Erlaubt ist ein Rundungsfehler von
@@ -237,30 +273,197 @@ namespace FluentTheme
 		}
 
 		/// <summary>Zeigen beide Bilder dasselbe, nur in anderer Größe? Nur für den Hinweis in der
-		/// Vorschau: beide auf höchstens 32 Pixel verkleinern und die mittlere Abweichung prüfen.</summary>
-		internal static bool SameMotif(Image old, byte[] png)
+		/// Vorschau.</summary>
+		internal static bool SameMotif(byte[] a, byte[] b)
 		{
-			using(Image img = TryLoad(png))
+			return new Motif(a).Matches(new Motif(b));
+		}
+
+		/// <summary>Vergleicht ein Bild mit vielen anderen, auch in anderer Größe. Es zählen nur die
+		/// Pixel, in denen etwas zu sehen ist: Sonst gleichen sich alle schmalen Schriftzüge, weil der
+		/// Rest leer ist.</summary>
+		internal sealed class Motif
+		{
+			private const int MaxSide = 64;
+
+			private sealed class View
 			{
-				if(img == null) return false;
-				double ra = (double)old.Width / old.Height, rb = (double)img.Width / img.Height;
-				if(Math.Abs(ra - rb) > 0.03 * Math.Max(ra, rb)) return false;
-				int w = Math.Min(32, Math.Min(old.Width, img.Width));
-				int h = Math.Min(32, Math.Min(old.Height, img.Height));
-				using(Image a = GfxUtil.ScaleImage(old, w, h))
-				using(Image b = GfxUtil.ScaleImage(img, w, h))
+				public byte[] Px;     // vormultipliziert, quadratisch
+				public bool[] Ink;    // nicht Hintergrund
+				public byte[] Bg = new byte[4];
+				public bool Plain;    // einfarbiger Hintergrund erkannt
+			}
+
+			private readonly byte[] m_png;
+			private readonly Size m_size;
+			private readonly int m_side;   // größte sinnvolle Vergleichsgröße, nie vergrößern
+			private readonly Dictionary<int, View> m_views = new Dictionary<int, View>();
+
+			/// <summary>png: Bilddaten; ein nicht lesbares Bild ähnelt keinem anderen.</summary>
+			public Motif(byte[] png)
+			{
+				m_png = png;
+				using(Image img = TryLoad(png))
 				{
-					byte[] pa = Pixels(a), pb = Pixels(b);
-					long sum = 0;
-					int far = 0;
-					for(int i = 0; i < pa.Length; ++i)
-					{
-						int d = Math.Abs(pa[i] - pb[i]);
-						sum += d;
-						if(d > 64) ++far;
-					}
-					return ((sum <= 8L * pa.Length) && (far <= pa.Length / 25));
+					if(img == null) return;
+					m_size = img.Size;
+					m_side = Math.Min(MaxSide, Math.Min(m_size.Width, m_size.Height));
 				}
+			}
+
+			private View At(int q)
+			{
+				View v;
+				if(m_views.TryGetValue(q, out v)) return v;
+				v = new View();
+				using(Image img = TryLoad(m_png))
+				using(Image s = GfxUtil.ScaleImage(img, q, q)) v.Px = Pixels(s);
+				v.Plain = FindBackground(v, q);
+				v.Ink = new bool[q * q];
+				for(int y = 0; y < q; ++y)
+					for(int x = 0; x < q; ++x)
+					{
+						// Randpixel eines deckenden Bildes sind vom Verkleinern halb durchsichtig
+						bool edge = ((x == 0) || (y == 0) || (x == q - 1) || (y == q - 1));
+						v.Ink[y * q + x] = (!v.Plain || ((!edge || (v.Bg[3] < 128)) && IsInk(v, (y * q + x) * 4, 24)));
+					}
+				v.Px = Soften(v.Px, q);
+				m_views[q] = v;
+				return v;
+			}
+
+			/// <summary>Hintergrund ist die Farbe, die knapp innerhalb des Randes überwiegt; false: keine
+			/// (Foto, Farbverlauf), dann zählt das ganze Bild.</summary>
+			private static bool FindBackground(View v, int q)
+			{
+				if(q < 4) return false;
+				List<int> ring = new List<int>();
+				for(int i = 1; i < q - 1; ++i)
+				{
+					ring.Add((q + i) * 4);
+					ring.Add(((q - 2) * q + i) * 4);
+					ring.Add((i * q + 1) * 4);
+					ring.Add((i * q + q - 2) * 4);
+				}
+				int best = 0;
+				byte[] bg = new byte[4];
+				foreach(int c in ring)
+				{
+					Array.Copy(v.Px, c, v.Bg, 0, 4);
+					int n = 0;
+					foreach(int o in ring) if(!IsInk(v, o, 16)) ++n;
+					if(n <= best) continue;
+					best = n;
+					Array.Copy(v.Bg, bg, 4);
+				}
+				Array.Copy(bg, v.Bg, 4);
+				return (best * 2 > ring.Count);
+			}
+
+			private static bool IsInk(View v, int i, int tol)
+			{
+				for(int c = 0; c < 4; ++c)
+					if(Math.Abs(v.Px[i + c] - v.Bg[c]) > tol) return true;
+				return false;
+			}
+
+			public bool Matches(Motif o)
+			{
+				if((m_side == 0) || (o.m_side == 0)) return false;
+				double ra = (double)m_size.Width / m_size.Height, rb = (double)o.m_size.Width / o.m_size.Height;
+				if(Math.Abs(ra - rb) > 0.03 * Math.Max(ra, rb)) return false;
+				int q = Math.Min(m_side, o.m_side);
+				// Zuerst klein vergleichen: Das meiste ist damit schon entschieden
+				return (((q <= 16) || Compare(At(16), o.At(16), 16, true)) && Compare(At(q), o.At(q), q, false));
+			}
+
+			private static bool Compare(View a, View b, int q, bool rough)
+			{
+				// Ohne gemeinsamen Hintergrund zählt das ganze Bild
+				bool all = (!a.Plain || !b.Plain);
+				for(int c = 0; c < 4; ++c) all |= (Math.Abs(a.Bg[c] - b.Bg[c]) > 24);
+
+				bool[] use = new bool[q * q];
+				for(int i = 0; i < use.Length; ++i) use[i] = (all || a.Ink[i] || b.Ink[i]);
+				if(rough) return Similar(a, b, use, 60);
+
+				// Kleine Bilder sind verwaschen und ähneln sich eher: strengere Grenze
+				int max = Math.Min(45, 17 + q * 3 / 4);
+				if(!Similar(a, b, use, max)) return false;
+
+				// Die Mitte noch einmal allein: Zwei Kreise mit verschiedenen Zeichen haben denselben Umriss
+				int r = q / 4;
+				for(int i = 0; i < use.Length; ++i)
+				{
+					int x = i % q, y = i / q;
+					use[i] = ((x >= r) && (x < q - r) && (y >= r) && (y < q - r));
+				}
+				return Similar(a, b, use, max);
+			}
+
+			/// <summary>Abweichung klein, auch gemessen daran, wie stark die Bilder in sich gemustert sind
+			/// (höchstens percent davon)? Sonst gleichen sich alle hellen Bilder auf Weiß und alle
+			/// Kacheln einer Farbe.</summary>
+			private static bool Similar(View a, View b, bool[] use, int percent)
+			{
+				long sum = 0;
+				int n = 0;
+				long[] ma = new long[4], mb = new long[4]; // mittlere Farbe
+				for(int i = 0; i < use.Length; ++i)
+				{
+					if(!use[i]) continue;
+					++n;
+					sum += Diff(a.Px, i * 4, b.Px, i * 4);
+					for(int c = 0; c < 4; ++c)
+					{
+						ma[c] += a.Px[i * 4 + c];
+						mb[c] += b.Px[i * 4 + c];
+					}
+				}
+				if(sum <= 4L * n) return true; // Rundung
+				if(sum > 40L * n) return false;
+				byte[] fa = new byte[4], fb = new byte[4];
+				for(int c = 0; c < 4; ++c)
+				{
+					fa[c] = (byte)(ma[c] / n);
+					fb[c] = (byte)(mb[c] / n);
+				}
+				long da = 0, db = 0;
+				for(int i = 0; i < use.Length; ++i)
+				{
+					if(!use[i]) continue;
+					da += Diff(a.Px, i * 4, fa, 0);
+					db += Diff(b.Px, i * 4, fb, 0);
+				}
+				return ((sum - 4L * n) * 100 <= Math.Min(da, db) * percent);
+			}
+
+			private static int Diff(byte[] a, int i, byte[] b, int j)
+			{
+				int d = 0;
+				for(int c = 0; c < 4; ++c) d = Math.Max(d, Math.Abs(a[i + c] - b[j + c]));
+				return d;
+			}
+
+			/// <summary>Leicht weichzeichnen: Je nach Verkleinerer sind die Kanten verschieden scharf.</summary>
+			private static byte[] Soften(byte[] px, int q)
+			{
+				byte[] r = new byte[px.Length];
+				for(int y = 0; y < q; ++y)
+					for(int x = 0; x < q; ++x)
+						for(int c = 0; c < 4; ++c)
+						{
+							int s = 0, n = 0;
+							for(int v = Math.Max(0, y - 1); v <= Math.Min(q - 1, y + 1); ++v)
+								for(int u = Math.Max(0, x - 1); u <= Math.Min(q - 1, x + 1); ++u)
+								{
+									int f = ((v == y) ? 2 : 1) * ((u == x) ? 2 : 1);
+									s += px[(v * q + u) * 4 + c] * f;
+									n += f;
+								}
+							r[(y * q + x) * 4 + c] = (byte)(s / n);
+						}
+				return r;
 			}
 		}
 

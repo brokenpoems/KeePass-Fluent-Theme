@@ -188,7 +188,7 @@ namespace FluentTheme
 				return;
 			}
 			Gfx.Fill(g, r, rad, p.Accent);
-			Color mark = ((Palette.Contrast(p.Accent, Color.White) >= 3.0) ? Color.White : Color.FromArgb(20, 20, 20));
+			Color mark = MarkColor(p);
 			SmoothingMode sm = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			using(Pen pen = new Pen(mark, 1.6f * k))
@@ -201,6 +201,20 @@ namespace FluentTheme
 					new PointF(r.X + r.Width * 0.75f, r.Y + r.Height * 0.34f) });
 			}
 			g.SmoothingMode = sm;
+		}
+
+		/// <summary>Kästchen für „teilweise“: gefüllt mit Strich.</summary>
+		internal static void DrawMixed(Graphics g, Rectangle r, Palette p, float k)
+		{
+			Gfx.Fill(g, r, (int)Math.Round(4 * k), p.Accent);
+			int h = Math.Max(2, (int)Math.Round(1.6f * k)), w = r.Width / 2;
+			using(SolidBrush b = new SolidBrush(MarkColor(p)))
+				g.FillRectangle(b, r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h);
+		}
+
+		internal static Color MarkColor(Palette p)
+		{
+			return ((Palette.Contrast(p.Accent, Color.White) >= 3.0) ? Color.White : Color.FromArgb(20, 20, 20));
 		}
 	}
 

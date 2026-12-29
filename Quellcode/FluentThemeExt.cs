@@ -1615,7 +1615,7 @@ namespace FluentTheme
 			return root;
 		}
 
-		// ---------------------------------------------------------------- Icons aus Ordner
+		// ---------------------------------------------------------------- Icon-Verwaltung
 
 		private void OnFormLoadPost(object sender, EventArgs e)
 		{
@@ -1623,15 +1623,20 @@ namespace FluentTheme
 			{
 				ToolStripMenuItem tools = m_host.MainWindow.ToolsMenu;
 				if((tools == null) || (m_iconItem != null)) return;
-				m_iconItem = new ToolStripMenuItem(L.T("Icons aus Ordner aktualisieren …"));
-				m_iconItem.Click += delegate { UpdateIconsFromFolder(); };
+				m_iconItem = new ToolStripMenuItem(L.T("Icon-Verwaltung"));
+				ToolStripMenuItem mi = new ToolStripMenuItem(L.T("Aus Ordner aktualisieren …"));
+				mi.Click += delegate { UpdateIconsFromFolder(); };
+				m_iconItem.DropDownItems.Add(mi);
+				mi = new ToolStripMenuItem(L.T("Für mehrere Gruppen setzen …"));
+				mi.Click += delegate { SetGroupIcons(false); };
+				m_iconItem.DropDownItems.Add(mi);
+				mi = new ToolStripMenuItem(L.T("Doppelte zusammenführen …"));
+				mi.Click += delegate { MergeIcons(); };
+				m_iconItem.DropDownItems.Add(mi);
 				// Direkt unter „Fluent-Design“
 				int i = ((m_menuRoot != null) ? tools.DropDownItems.IndexOf(m_menuRoot) : -1);
 				if(i >= 0) tools.DropDownItems.Insert(i + 1, m_iconItem);
 				else tools.DropDownItems.Add(m_iconItem);
-				m_groupIconItem = new ToolStripMenuItem(L.T("Icon für mehrere Gruppen setzen …"));
-				m_groupIconItem.Click += delegate { SetGroupIcons(false); };
-				tools.DropDownItems.Insert(tools.DropDownItems.IndexOf(m_iconItem) + 1, m_groupIconItem);
 				tools.DropDownOpening += OnToolsMenuOpening;
 				m_host.MainWindow.UIStateUpdated += OnToolsMenuOpening;
 				OnToolsMenuOpening(null, EventArgs.Empty);
@@ -1644,7 +1649,6 @@ namespace FluentTheme
 			PwDatabase pd = m_host.Database;
 			bool open = ((pd != null) && pd.IsOpen);
 			if(m_iconItem != null) m_iconItem.Enabled = open;
-			if(m_groupIconItem != null) m_groupIconItem.Enabled = open;
 			foreach(ToolStripMenuItem mi in m_groupItems) mi.Enabled = open;
 		}
 
@@ -1657,10 +1661,6 @@ namespace FluentTheme
 			tools.DropDownItems.Remove(m_iconItem);
 			m_iconItem.Dispose();
 			m_iconItem = null;
-			if(m_groupIconItem == null) return;
-			tools.DropDownItems.Remove(m_groupIconItem);
-			m_groupIconItem.Dispose();
-			m_groupIconItem = null;
 		}
 
 		/// <summary>Menüpunkt für das Menü „Gruppe“ und das Kontextmenü des Gruppenbaums (KeePass fragt
@@ -1708,6 +1708,39 @@ namespace FluentTheme
 			}
 		}
 
+		/// <summary>Icons mit gleichem Bild auf eines zusammenlegen: Vorschau, erst mit „Übernehmen“
+		/// ändern. Speichert nicht.</summary>
+		private void MergeIcons()
+		{
+			try
+			{
+				MainForm mf = m_host.MainWindow;
+				PwDatabase pd = m_host.Database;
+				if((pd == null) || !pd.IsOpen) return;
+				Palette p = (m_p ?? Palette.Create(IsDark(), GetAccent()));
+				MergeResult res;
+				using(IconMergeDialog d = new IconMergeDialog(p, new IconMerge(pd)))
+				{
+					if((d.ShowDialog(mf) != DialogResult.OK) || (d.Groups == null)) return;
+					res = IconMerge.Apply(pd, d.Groups);
+				}
+				if((res.Merged > 0) || (res.Changed > 0)) mf.UpdateUI(false, null, true, null, true, null, true);
+				string text = L.F("Gelöschte doppelte Icons: {0}", res.Merged) + "\n" +
+					L.F("Umgestellte Einträge und Gruppen: {0}", res.Changed) + "\n" + L.F("Fehler: {0}", res.Errors.Count);
+				if(res.Errors.Count > 0) text += "\n";
+				for(int i = 0; i < Math.Min(8, res.Errors.Count); ++i) text += "\n" + res.Errors[i];
+				if(res.Merged > 0) text += "\n\n" + L.T("Die Datenbank ist noch nicht gespeichert.") + "\n" +
+					L.T("Nach dem Speichern bitte alle PCs abgleichen, bevor dort weitergearbeitet wird.");
+				MessageBox.Show(mf, text, L.T("Doppelte Icons zusammenführen"), MessageBoxButtons.OK,
+					((res.Errors.Count > 0) ? MessageBoxIcon.Warning : MessageBoxIcon.Information));
+			}
+			catch(Exception ex)
+			{
+				Report(ex);
+				MessageBox.Show(m_host.MainWindow, ex.Message, "Fluent Theme", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
 		/// <summary>Benutzerdefinierte Icons der geöffneten Datenbank durch gleichnamige Bilder aus
 		/// einem Ordner ersetzen: Ordner wählen, Vorschau, erst mit „Übernehmen“ ändern. Speichert
 		/// nicht.</summary>
@@ -1733,7 +1766,8 @@ namespace FluentTheme
 				}
 				if(res.Replaced > 0) mf.UpdateUI(false, null, true, null, true, null, true);
 
-				string text = L.F("Ersetzt: {0}", res.Replaced) + "\n" + L.F("Übersprungen: {0}", res.Skipped) + "\n" +
+				string text = L.F("Ersetzt: {0}", res.Replaced) + "\n" + L.F("Unverändert: {0}", res.Unchanged) + "\n" +
+					L.F("Nicht ausgewählt: {0}", res.NotSelected) + "\n" +
 					L.F("Fehler: {0}", res.Errors.Count);
 				const int maxErr = 8;
 				if(res.Errors.Count > 0) text += "\n";
@@ -1804,8 +1838,7 @@ namespace FluentTheme
 
 		private ScreenshotRunner m_shots;
 		private ToolStripMenuItem m_menuRoot;
-		private ToolStripMenuItem m_iconItem; // „Icons aus Ordner aktualisieren …“ in „Extras“
-		private ToolStripMenuItem m_groupIconItem;
+		private ToolStripMenuItem m_iconItem; // „Icon-Verwaltung“ in „Extras“
 		private readonly List<ToolStripMenuItem> m_groupItems = new List<ToolStripMenuItem>();
 		private int m_shotDark = -1; // -1 = normal, 0 = fest hell, 1 = fest dunkel
 

@@ -79,18 +79,31 @@ Funktionen
 - Höhe der Detailansicht passt sich automatisch an den Eintrag an
 - Breite der drei Karten in der Detailansicht mit der Maus verstellbar
   (Lücke zwischen den Karten ziehen, Doppelklick = wieder gleich breit)
-- Icons aus Ordner aktualisieren (Menü Extras, bei geöffneter Datenbank):
-  ersetzt benutzerdefinierte Icons durch gleichnamige Bilder aus einem
-  Ordner (PNG, ICO, JPG, BMP, GIF). Eine Vorschau zeigt altes und neues
-  Bild; geändert wird erst mit "Übernehmen". Die Datenbank wird nicht
-  automatisch gespeichert. Es werden keine Icons angelegt oder gelöscht.
-  Heißt die Datei anders ("Benutzer 1" statt "Benutzer"), lässt sie sich
-  per Rechtsklick auf die Zeile zuordnen; dort steht auch, welche
-  Einträge und Gruppen das Icon verwenden.
-- Icon für mehrere Gruppen setzen (Menü Extras, Menü Gruppe oder
-  Rechtsklick im Gruppenbaum): weist ein eingebautes Symbol, ein
+- Icons aus Ordner aktualisieren (Extras > Icon-Verwaltung, bei
+  geöffneter Datenbank): ersetzt benutzerdefinierte Icons durch
+  gleichnamige Bilder aus einem Ordner (PNG, ICO, JPG, BMP, GIF). Eine
+  Vorschau zeigt altes und neues Bild; geändert wird erst mit
+  "Übernehmen". Die Datenbank wird nicht automatisch gespeichert. Es
+  werden keine Icons angelegt oder gelöscht. Heißt die Datei anders
+  ("Benutzer 1" statt "Benutzer"), lässt sie sich per Rechtsklick auf
+  die Zeile zuordnen; dort steht auch, welche Einträge und Gruppen das
+  Icon verwenden. Vorher ein Backup der Datenbank erstellen.
+- Icon für mehrere Gruppen setzen (Extras > Icon-Verwaltung, Menü Gruppe
+  oder Rechtsklick im Gruppenbaum): weist ein eingebautes Symbol, ein
   vorhandenes eigenes Icon oder eine Bilddatei vielen Gruppen auf einmal
-  zu, mit Suche und Filter. Einträge bleiben unberührt.
+  zu, mit Suche und Filter. Einträge bleiben unberührt. Vorher ein
+  Backup der Datenbank erstellen.
+- Doppelte Icons zusammenführen (Extras > Icon-Verwaltung): findet Icons
+  mit gleichem Bild und legt sie auf eines zusammen. Einträge und
+  Gruppen, auch in Chronik und Papierkorb, bekommen das Icon, das bleibt;
+  die übrigen werden gelöscht. Nur ähnliche Icons werden angezeigt, aber
+  nur zusammengeführt, wenn man sie selbst anhakt.
+  WICHTIG: Vorher ein Backup der Datenbank erstellen und alle PCs
+  abgleichen, die sie verwenden. Danach speichern und wieder abgleichen,
+  bevor dort weitergearbeitet wird. Einträge, die auf einem anderen PC
+  danach noch mit dem alten Icon geändert wurden, bekommen sonst das
+  Standardsymbol. Ältere Versionen in der Chronik kann KeePass beim
+  Synchronisieren auf das Standardsymbol zurücksetzen.
 - Info-Fenster: Klick auf "Fluent Theme x.y" unten rechts in der Statusleiste
   (oder Extras > Fluent-Design > Info über Fluent Theme)
 
@@ -148,8 +161,8 @@ Hinweise
 - Dank an brokenpoems für die chinesische Übersetzung und die
   Unterstützung von KeeTrayTOTP und Steam Guard.
 - Das Plugin ändert nur die Darstellung und keine Daten in der Datenbank.
-  Einzige Ausnahmen: "Icons aus Ordner aktualisieren" und "Icon für
-  mehrere Gruppen setzen", jeweils erst nach Klick auf "Übernehmen".
+  Einzige Ausnahmen: die drei Funktionen unter Extras > Icon-Verwaltung,
+  jeweils erst nach Klick auf "Übernehmen".
 - Wie lange KeePass die Zwischenablage nach dem Kopieren behält,
   stellt man in KeePass selbst ein: Extras > Optionen > Sicherheit.
 - Bei Problemen: Extras > Fluent-Design > Fehlerbericht kopieren und

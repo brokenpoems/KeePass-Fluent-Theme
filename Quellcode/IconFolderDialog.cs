@@ -22,6 +22,7 @@ namespace FluentTheme
 		private readonly IconFolderUpdate m_update;
 		private readonly string m_folder;
 		private readonly Label m_path;
+		private readonly Label m_backup;
 		private readonly Label m_info;
 		private readonly FluentTextField m_find;
 		private readonly FluentDropDown m_filter;
@@ -35,6 +36,8 @@ namespace FluentTheme
 		private readonly BackgroundWorker m_worker;
 		private List<IconRow> m_rows;
 		private readonly HashSet<string> m_taken = new HashSet<string>(); // von Hand zugeordnete Dateien
+		// Gerade zugeordnet: bleibt sichtbar, bis ein anderer Filter gewählt wird
+		private readonly HashSet<IconRow> m_keep = new HashSet<IconRow>();
 		private bool m_ready; // Aufbau abgeschlossen, Layout darf laufen
 
 		public IconFolderDialog(Palette p, IconFolderUpdate update, string folder) :
@@ -43,6 +46,7 @@ namespace FluentTheme
 			m_update = update;
 			m_folder = folder;
 			m_path = MakeLabel(L.F("Ordner: {0}", folder), p.Text);
+			m_backup = MakeBackupNote();
 			m_info = MakeLabel(string.Empty, p.Sub);
 			ToolTip tip = new ModernToolTip();
 			this.Disposed += delegate { tip.Dispose(); };
@@ -54,7 +58,7 @@ namespace FluentTheme
 			this.Controls.Add(m_find);
 			m_filter = new FluentDropDown(p, k, L.T("Filter"), FilterTexts());
 			m_filter.TabIndex = 6;
-			m_filter.SelectedIndexChanged += delegate { ApplyFilter(); };
+			m_filter.SelectedIndexChanged += delegate { m_keep.Clear(); ApplyFilter(); };
 			this.Controls.Add(m_filter);
 
 			m_list = new IconListView(p, k);
@@ -91,8 +95,8 @@ namespace FluentTheme
 			};
 			m_worker.RunWorkerCompleted += OnWorkDone;
 
-			this.MinSize = new Size(S(760), S(420));
-			this.ClientSize = new Size(S(940), S(620));
+			this.MinSize = new Size(S(760), S(464));
+			this.ClientSize = new Size(S(940), S(664));
 			m_ready = true;
 			UpdateState();
 			LayoutAll();
@@ -121,7 +125,9 @@ namespace FluentTheme
 			int y = S(16);
 			int fw = S(290);
 			m_path.Bounds = new Rectangle(pad, y, w, S(22));
-			y += S(22) + S(8);
+			y += S(22) + S(6);
+			m_backup.Bounds = new Rectangle(pad, y, w, S(WarningBox.BoxHeight));
+			y += S(WarningBox.BoxHeight) + S(10);
 			m_find.Bounds = new Rectangle(pad, y, w - fw - S(10), S(36));
 			m_filter.Bounds = new Rectangle(pad + w - fw, y, fw, S(36));
 			y += S(36) + S(8);
@@ -267,7 +273,7 @@ namespace FluentTheme
 			string find = m_find.Value.Trim();
 			if((find.Length > 0) && !Contains(r.Name, find) &&
 				((r.FilePath == null) || !Contains(Path.GetFileName(r.FilePath), find))) return false;
-			if(r.IsAssigned) return true; // bleibt sichtbar, auch wenn der Status jetzt ein anderer ist
+			if(m_keep.Contains(r)) return true; // auch wenn der Status jetzt ein anderer ist
 			int filter = m_filter.SelectedIndex;
 			if((filter == 0) && (find.Length == 0))
 			{
@@ -449,6 +455,7 @@ namespace FluentTheme
 				MessageBox.Show(this, Path.GetFileName(file) + ": " + err, this.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				return;
 			}
+			m_keep.Add(row);
 			AssignmentChanged();
 		}
 
@@ -485,6 +492,8 @@ namespace FluentTheme
 		protected override bool CanCheck(int i) { return m_rows[i].CanCheck; }
 		protected override bool IsChecked(int i) { return m_rows[i].Checked; }
 		protected override void SetChecked(int i, bool on) { m_rows[i].Checked = on; }
+
+		protected override string HeadCheckTip { get { return L.T("Alle gezeigten an- oder abhaken (Strg+A)"); } }
 
 		protected override void ShowRowMenu(Point pt)
 		{
@@ -709,7 +718,7 @@ namespace FluentTheme
 				if(it.Title.Length == 0) it.Title = L.T("(ohne Titel)");
 				PwGroup pg = ((u.Entry != null) ? u.Group : (u.Group.ParentGroup ?? u.Group));
 				it.Path = pg.GetFullPath(" › ", true);
-				it.Kind = (u.History ? L.T("Chronik") : u.Bin ? L.T("Papierkorb") : (u.Entry != null) ? L.T("Eintrag") : L.T("Gruppe"));
+				it.Kind = (u.Bin ? L.T("Papierkorb") : u.History ? L.T("Chronik") : (u.Entry != null) ? L.T("Eintrag") : L.T("Gruppe"));
 				m_items.Add(it);
 			}
 			ItemsChanged(0);

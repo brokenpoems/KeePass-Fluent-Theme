@@ -336,7 +336,7 @@ namespace FluentTheme
 
 			/// <summary>Schrift oder null, wenn sie nicht installiert ist (GDI+ nimmt sonst still eine
 			/// andere).</summary>
-			private static Font TryFont(string name, float size, FontStyle style, GraphicsUnit unit)
+			internal static Font TryFont(string name, float size, FontStyle style, GraphicsUnit unit)
 			{
 				try
 				{

@@ -6,7 +6,7 @@ ECHO #                                     #
 ECHO #  Autor: Guenther Schoder            #
 ECHO #         www.westmc002.de            #
 ECHO #                                     #
-ECHO #  Datum: 29.10.2026 / 26.12.2026     #
+ECHO #  Datum: 29.10.2026 / 28.12.2026     #
 ECHO #######################################
 ECHO.
 
@@ -41,7 +41,9 @@ SET "REFVER=2.62"
 SET "REFDIR=Design\KeePass-Portable"
 SET "EXTRAREFS="/r:%REFDIR%\KeePass.exe""
 SET "DLL=Bin\%NAME%.dll"
-SET "NEWDLL=Bin\%NAME%.neu.dll"
+REM Eigener Ordner statt eigenem Namen: Der Dateiname steht auch in der DLL
+SET "NEWDIR=Bin\Neu"
+SET "NEWDLL=%NEWDIR%\%NAME%.dll"
 
 REM Administratorrechte fuer den KeePass-Plugins-Ordner anfordern
 NET SESSION >NUL 2>&1
@@ -89,7 +91,7 @@ REM mit keepass.version. Die volle Nummer steht in Assembly- und Produktversion.
 >> "%SRCDIR%\VersionInfo.cs" ECHO namespace %NAMESPACE% { public static partial class AppInfo { public const string Version = "%VER%"; } }
 
 REM Kompilieren (zuerst in eine neue Datei, die alte DLL bleibt bei Fehlern erhalten)
-IF NOT EXIST "Bin" MKDIR "Bin"
+IF NOT EXIST "%NEWDIR%" MKDIR "%NEWDIR%"
 IF EXIST "%NEWDLL%" DEL /F /Q "%NEWDLL%"
 ECHO Kompiliere %DLL% ...
 "%CSC%" /nologo /target:library /optimize+ /codepage:65001 "/out:%NEWDLL%" "/resource:%RESDIR%\GS-Logo.png,GS-Logo.png" "/resource:%RESDIR%\FluentTheme.ico,FluentTheme.ico" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll %EXTRAREFS% "%SRCDIR%\*.cs" > Erstellen.log 2>&1
@@ -112,6 +114,7 @@ ECHO Backup der bisherigen DLL: %OLDDIR%
 :INSTALL
 MOVE /Y "%NEWDLL%" "%DLL%" >NUL
 IF ERRORLEVEL 1 GOTO :ERR_INSTALL
+RD "%NEWDIR%" 2>NUL
 COLOR A0
 ECHO Erfolgreich erstellt: %DLL% (Version %SHORTVER%, Build %VER%)
 
@@ -149,7 +152,7 @@ REM (ohne die portable KeePass-Kopie)
 SET "BAKDIR=Backup\%NAME% v%VER%"
 ECHO.
 ECHO Sichere nach %BAKDIR% ...
-ROBOCOPY "%CD%" "%CD%\%BAKDIR%" /E /XD "%CD%\Backup" "%CD%\%REFDIR%" /XF "%NAME%.neu.dll" "Erstellen.log" /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >NUL
+ROBOCOPY "%CD%" "%CD%\%BAKDIR%" /E /XD "%CD%\Backup" "%CD%\%REFDIR%" "%CD%\%NEWDIR%" /XF "Erstellen.log" /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >NUL
 IF ERRORLEVEL 8 GOTO :ERR_SNAPSHOT
 ECHO Gesichert.
 

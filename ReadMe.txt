@@ -78,18 +78,29 @@ Features
 - The height of the entry details adapts to the entry automatically
 - The width of the three detail cards can be changed with the mouse
   (drag the gap between the cards, double-click = equal widths again)
-- Update icons from folder (menu Tools, with an open database):
+- Update icons from folder (Tools > Icon management, with an open
+  database):
   replaces custom icons with images of the same name from a folder
   (PNG, ICO, JPG, BMP, GIF). A preview shows the old and the new image;
   nothing is changed until you click "Apply". The database is not saved
   automatically. No icons are added or deleted.
   If the file has a different name ("User 1" instead of "User"), assign
   it with a right-click on the row; the same menu shows which entries and
-  groups use the icon.
-- Set icon for several groups (menu Tools, menu Group or right-click in
-  the group tree): assigns a built-in icon, an existing custom icon or an
+  groups use the icon. Create a backup of the database first.
+- Set icon for several groups (Tools > Icon management, menu Group or
+  right-click in the group tree): assigns a built-in icon, an existing custom icon or an
   image file to many groups at once, with search and filter. Entries are
-  not touched.
+  not touched. Create a backup of the database first.
+- Merge duplicate icons (Tools > Icon management): finds icons with the
+  same image and merges them into one. Entries and groups, including the
+  history and the recycle bin, get the icon that is kept; the others are
+  deleted. Icons that are only similar are shown, but merged only if you
+  tick them yourself.
+  IMPORTANT: Create a backup of the database first and sync all PCs
+  that use it. Then save and sync again before working on the other PCs.
+  Entries changed later on another PC with the old icon would otherwise get the
+  standard icon. KeePass may reset older versions in the history to the
+  standard icon when synchronizing.
 - About window: click "Fluent Theme x.y" at the bottom right of the
   status bar (or Tools > Fluent Design > About Fluent Theme)
 
@@ -144,8 +155,8 @@ Notes
 - Thanks to brokenpoems for the Chinese translation and the support
   for KeeTrayTOTP and Steam Guard.
 - The plugin only changes the appearance, not the data in the database.
-  The only exceptions are "Update icons from folder" and "Set icon for
-  several groups", and only after you click "Apply".
+  The only exceptions are the three functions under Tools > Icon
+  management, and only after you click "Apply".
 - How long KeePass keeps copied data in the clipboard is set in KeePass
   itself: Tools > Options > Security.
 - In case of problems: Tools > Fluent Design > Copy error report and

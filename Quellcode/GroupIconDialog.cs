@@ -21,6 +21,7 @@ namespace FluentTheme
 		private readonly PwDatabase m_pd;
 		private readonly List<GroupNode> m_nodes;
 		private readonly IconPictures m_pics;
+		private readonly Label m_backup;
 		private readonly Label m_head1;
 		private readonly Label m_head2;
 		private readonly Label m_chosen;
@@ -53,6 +54,7 @@ namespace FluentTheme
 			m_pics = new IconPictures(pd, standard);
 
 			Font bold = new Font("Segoe UI Semibold", 10.5f);
+			m_backup = MakeBackupNote();
 			m_head1 = MakeLabel(L.T("1. Icon wählen"), p.Text);
 			m_head1.Font = bold;
 			m_head2 = MakeLabel(L.T("2. Gruppen anhaken"), p.Text);
@@ -108,8 +110,8 @@ namespace FluentTheme
 			// Kein AcceptButton: Enter im Suchfeld soll nichts übernehmen
 			this.CancelButton = m_cancel;
 
-			this.MinSize = new Size(S(900), S(520));
-			this.ClientSize = new Size(S(1040), S(700));
+			this.MinSize = new Size(S(900), S(566));
+			this.ClientSize = new Size(S(1040), S(746));
 			m_ready = true;
 			LayoutAll();
 
@@ -143,6 +145,8 @@ namespace FluentTheme
 			int lw = S(300);
 			int rx = pad + lw + gap, rw = w - lw - gap;
 			int y = S(16);
+			m_backup.Bounds = new Rectangle(pad, y, w, S(WarningBox.BoxHeight));
+			y += S(WarningBox.BoxHeight) + S(10);
 			m_head1.Bounds = new Rectangle(pad, y, lw, S(24));
 			m_head2.Bounds = new Rectangle(rx, y, rw, S(24));
 			y += S(32);

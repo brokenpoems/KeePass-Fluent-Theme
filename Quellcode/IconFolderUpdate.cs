@@ -35,6 +35,72 @@ namespace FluentTheme
 		public bool Bin;
 	}
 
+	/// <summary>Verwendung eines Icons in der ganzen Datenbank.</summary>
+	internal sealed class IconUsage
+	{
+		public int Entries; // aktuelle Einträge außerhalb des Papierkorbs
+		public int Groups;
+		public int History; // Einträge außerhalb des Papierkorbs, in deren Chronik das Icon vorkommt
+		public int Bin;     // Einträge (samt Chronik) und Gruppen im Papierkorb, jeweils einmal
+		public readonly List<IconUse> Uses = new List<IconUse>();
+
+		/// <summary>Alle benutzerdefinierten Icons der Datenbank zählen (nur im Thread der Oberfläche).</summary>
+		public static Dictionary<PwUuid, IconUsage> Count(PwDatabase pd)
+		{
+			Dictionary<PwUuid, IconUsage> d = new Dictionary<PwUuid, IconUsage>();
+			foreach(PwCustomIcon ci in pd.CustomIcons) d[ci.Uuid] = new IconUsage();
+			if(pd.RootGroup != null) CountGroup(d, pd.RootGroup, pd.RecycleBinUuid, false);
+			return d;
+		}
+
+		private static IconUsage Find(Dictionary<PwUuid, IconUsage> d, PwUuid pu)
+		{
+			IconUsage u;
+			if((pu == null) || pu.IsZero) return null;
+			return (d.TryGetValue(pu, out u) ? u : null);
+		}
+
+		private static void CountGroup(Dictionary<PwUuid, IconUsage> d, PwGroup pg, PwUuid puBin, bool inBin)
+		{
+			// Die Gruppe „Papierkorb“ selbst liegt nicht im Papierkorb, nur ihr Inhalt
+			IconUsage u = Find(d, pg.CustomIconUuid);
+			if(u != null) u.Add(null, pg, false, inBin);
+			if(!inBin && IconTools.IsRecycleBin(pg, puBin)) inBin = true;
+
+			foreach(PwEntry pe in pg.Entries)
+			{
+				u = Find(d, pe.CustomIconUuid);
+				if(u != null) u.Add(pe, pg, false, inBin);
+				// Chronik: jeder Eintrag zählt je Icon nur einmal, egal wie viele Versionen es nutzen
+				List<IconUsage> seen = new List<IconUsage>();
+				if(inBin && (u != null)) seen.Add(u); // im Papierkorb zählt der Eintrag samt Chronik nur einmal
+				foreach(PwEntry peH in pe.History)
+				{
+					u = Find(d, peH.CustomIconUuid);
+					if((u == null) || seen.Contains(u)) continue;
+					seen.Add(u);
+					u.Add(pe, pg, true, inBin);
+				}
+			}
+
+			foreach(PwGroup pgSub in pg.Groups) CountGroup(d, pgSub, puBin, inBin);
+		}
+
+		private void Add(PwEntry pe, PwGroup pg, bool history, bool bin)
+		{
+			if(bin) ++Bin;
+			else if(history) ++History;
+			else if(pe != null) ++Entries;
+			else ++Groups;
+			IconUse iu = new IconUse();
+			iu.Entry = pe;
+			iu.Group = pg;
+			iu.History = history;
+			iu.Bin = bin;
+			Uses.Add(iu);
+		}
+	}
+
 	/// <summary>Eine Zeile der Vorschau: ein Icon der Datenbank oder eine Datei ohne Icon.</summary>
 	internal sealed class IconRow : IDisposable
 	{
@@ -62,6 +128,15 @@ namespace FluentTheme
 		public readonly List<string> Similar = new List<string>(); // Dateien, die gemeint sein könnten
 		public string SimilarIcon;    // Datei ohne Icon: Name eines ähnlichen Icons
 		private IconRow m_before;     // Stand vor der Zuordnung von Hand
+
+		public void SetUsage(IconUsage u)
+		{
+			Entries = u.Entries;
+			Groups = u.Groups;
+			History = u.History;
+			Bin = u.Bin;
+			Uses = u.Uses;
+		}
 
 		public bool IsAssigned { get { return (m_before != null); } }
 
@@ -139,7 +214,8 @@ namespace FluentTheme
 	internal sealed class IconApplyResult
 	{
 		public int Replaced;
-		public int Skipped;
+		public int Unchanged;
+		public int NotSelected; // ohne Haken oder gesperrt
 		public readonly List<string> Errors = new List<string>();
 	}
 
@@ -149,72 +225,14 @@ namespace FluentTheme
 	/// darf in einem anderen Thread laufen, Apply ändert die Datenbank.</summary>
 	internal sealed class IconFolderUpdate
 	{
-		private sealed class Usage
-		{
-			public int Entries;
-			public int Groups;
-			public int History;
-			public int Bin;
-			public readonly List<IconUse> Uses = new List<IconUse>();
-
-			public void Add(PwEntry pe, PwGroup pg, bool history, bool bin)
-			{
-				if(history) ++History;
-				else if(bin) ++Bin;
-				else if(pe != null) ++Entries;
-				else ++Groups;
-				IconUse iu = new IconUse();
-				iu.Entry = pe;
-				iu.Group = pg;
-				iu.History = history;
-				iu.Bin = bin;
-				Uses.Add(iu);
-			}
-		}
-
 		private readonly List<PwCustomIcon> m_icons = new List<PwCustomIcon>();
-		private readonly Dictionary<PwUuid, Usage> m_usage = new Dictionary<PwUuid, Usage>();
+		private readonly Dictionary<PwUuid, IconUsage> m_usage;
 
 		public IconFolderUpdate(PwDatabase pd)
 		{
 			if(pd == null) throw new ArgumentNullException("pd");
 			m_icons.AddRange(pd.CustomIcons);
-			foreach(PwCustomIcon ci in m_icons) m_usage[ci.Uuid] = new Usage();
-			if(pd.RootGroup != null) CountGroup(pd.RootGroup, pd.RecycleBinUuid, false);
-		}
-
-		// ---------------------------------------------------------------- Verwendung
-
-		private Usage Find(PwUuid pu)
-		{
-			Usage u;
-			if((pu == null) || pu.IsZero) return null;
-			return (m_usage.TryGetValue(pu, out u) ? u : null);
-		}
-
-		private void CountGroup(PwGroup pg, PwUuid puBin, bool inBin)
-		{
-			if(!inBin && IconTools.IsRecycleBin(pg, puBin)) inBin = true;
-
-			Usage u = Find(pg.CustomIconUuid);
-			if(u != null) u.Add(null, pg, false, inBin);
-
-			foreach(PwEntry pe in pg.Entries)
-			{
-				u = Find(pe.CustomIconUuid);
-				if(u != null) u.Add(pe, pg, false, inBin);
-				// Chronik: jeder Eintrag zählt je Icon nur einmal, egal wie viele Versionen es nutzen
-				List<Usage> seen = new List<Usage>();
-				foreach(PwEntry peH in pe.History)
-				{
-					u = Find(peH.CustomIconUuid);
-					if((u == null) || seen.Contains(u)) continue;
-					seen.Add(u);
-					u.Add(pe, pg, true, inBin);
-				}
-			}
-
-			foreach(PwGroup pgSub in pg.Groups) CountGroup(pgSub, puBin, inBin);
+			m_usage = IconUsage.Count(pd);
 		}
 
 		// ---------------------------------------------------------------- Namen
@@ -446,7 +464,7 @@ namespace FluentTheme
 			IconRow r = new IconRow();
 			r.Icon = ci;
 			r.Name = ci.Name;
-			Usage u = m_usage[ci.Uuid];
+			IconUsage u = m_usage[ci.Uuid];
 			r.Entries = u.Entries;
 			r.Groups = u.Groups;
 			r.History = u.History;
@@ -531,7 +549,7 @@ namespace FluentTheme
 						r.Checked = !r.IsDuplicate;
 						r.NewPng = png;
 						if(old == null) r.Hint = L.T("altes Bild nicht lesbar");
-						else if((r.OldSize != r.NewSize) && IconTools.SameMotif(old, png))
+						else if((r.OldSize != r.NewSize) && IconTools.SameMotif(ci.ImageDataPng, png))
 							r.Hint = L.F("nur Größe unterschiedlich: {0} → {1}", IconTools.SizeText(r.OldSize), IconTools.SizeText(r.NewSize));
 					}
 				}
@@ -617,7 +635,8 @@ namespace FluentTheme
 				if((r.State == IconState.NoMatch) || (r.State == IconState.NoFile)) continue;
 				if(!r.CanCheck || !r.Checked)
 				{
-					++res.Skipped;
+					if(r.State == IconState.Same) ++res.Unchanged;
+					else ++res.NotSelected;
 					continue;
 				}
 

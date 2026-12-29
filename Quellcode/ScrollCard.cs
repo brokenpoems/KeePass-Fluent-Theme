@@ -93,6 +93,15 @@ namespace FluentTheme
 			return l;
 		}
 
+		/// <summary>Hinweis in allen Fenstern, die Icons in der Datenbank ändern.</summary>
+		protected Label MakeBackupNote()
+		{
+			Label l = new WarningBox(P, k);
+			l.Text = L.T("Vorher bitte ein Backup der Datenbank erstellen und alle PCs abgleichen, die sie verwenden.");
+			this.Controls.Add(l);
+			return l;
+		}
+
 		protected override void OnHandleCreated(EventArgs e)
 		{
 			base.OnHandleCreated(e);
@@ -121,6 +130,74 @@ namespace FluentTheme
 		{
 			GlobalWindowManager.RemoveWindow(this);
 			base.OnFormClosed(e);
+		}
+	}
+
+	/// <summary>Warnung in einem Kasten, Aussehen wie die Infozeile (globale Regel „Info- und
+	/// Statuszeilen“): Fläche 8 %, Rand 28 % der Warnfarbe, links das Warnsymbol.</summary>
+	internal sealed class WarningBox : Label
+	{
+		public const int BoxHeight = 36;
+		private static readonly Color s_warn = Color.FromArgb(230, 140, 20);
+
+		private readonly Palette m_p;
+		private readonly float k;
+		private readonly Font m_glyphFont; // null: Symbolschrift fehlt
+
+		public WarningBox(Palette p, float scale)
+		{
+			m_p = p;
+			k = scale;
+			this.AutoSize = false;
+			this.UseMnemonic = false;
+			this.BackColor = p.Bg;
+			this.ForeColor = p.Text;
+			m_glyphFont = (AboutDialog.InfoButton.TryFont("Segoe Fluent Icons", 16f * k, FontStyle.Regular, GraphicsUnit.Pixel) ??
+				AboutDialog.InfoButton.TryFont("Segoe MDL2 Assets", 16f * k, FontStyle.Regular, GraphicsUnit.Pixel));
+			SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+				ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			if(disposing && (m_glyphFont != null)) m_glyphFont.Dispose();
+			base.Dispose(disposing);
+		}
+
+		private int S(float v)
+		{
+			return (int)Math.Round(v * k);
+		}
+
+		protected override void OnPaint(PaintEventArgs e)
+		{
+			Graphics g = e.Graphics;
+			g.Clear(m_p.Bg);
+			Rectangle r = new Rectangle(0, 0, this.Width - 1, this.Height - 1);
+			if((r.Width < 8) || (r.Height < 8)) return;
+			SmoothingMode sm = g.SmoothingMode;
+			g.SmoothingMode = SmoothingMode.AntiAlias;
+			Color fill = Palette.Blend(m_p.Bg, s_warn, 0.08);
+			using(GraphicsPath gp = Gfx.Round(r, S(4)))
+			using(SolidBrush b = new SolidBrush(fill))
+			using(Pen pen = new Pen(Palette.Blend(m_p.Bg, s_warn, 0.28)))
+			{
+				g.FillPath(b, gp);
+				g.DrawPath(pen, gp);
+			}
+			g.SmoothingMode = sm;
+
+			const TextFormatFlags tf = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+				TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+			int x = S(12);
+			if(m_glyphFont != null)
+			{
+				TextRenderer.DrawText(g, "\uE7BA", m_glyphFont, new Rectangle(x, 0, S(20), this.Height), s_warn,
+					tf | TextFormatFlags.HorizontalCenter);
+				x += S(20) + S(10);
+			}
+			TextRenderer.DrawText(g, this.Text, this.Font, new Rectangle(x, 0, this.Width - x - S(12), this.Height),
+				this.ForeColor, tf | TextFormatFlags.EndEllipsis);
 		}
 	}
 
@@ -184,6 +261,7 @@ namespace FluentTheme
 		protected abstract int ItemAt(int x, int y);
 		protected abstract void PaintContent(Graphics g, Rectangle body);
 		protected abstract string ItemTip(int i);
+		protected void SetTip(string text) { m_tip.SetToolTip(this, text); }
 		protected abstract string ItemAccName(int i);
 		protected abstract AccessibleRole ItemRole { get; }
 		protected abstract AccessibleStates ItemStates(int i);
@@ -557,8 +635,13 @@ namespace FluentTheme
 		protected abstract void SetChecked(int i, bool on);
 		/// <summary>false: reine Anzeige ohne Kästchen.</summary>
 		protected virtual bool HasChecks { get { return true; } }
+		/// <summary>false: in dieser Zeile kein Kästchen zeichnen.</summary>
+		protected virtual bool ShowCheck(int i) { return true; }
 		/// <summary>Rechtsklick oder Menütaste auf der markierten Zeile.</summary>
 		protected virtual void ShowRowMenu(Point pt) { }
+		/// <summary>Hinweis zum Kästchen im Kopf (alle an- oder abhaken); null: kein Kästchen dort.</summary>
+		protected virtual string HeadCheckTip { get { return null; } }
+		private bool m_overHead;
 
 		private int RowH { get { return S(44); } }
 		protected override int HeadHeight { get { return S(34); } }
@@ -598,6 +681,56 @@ namespace FluentTheme
 			RaiseCheckedChanged();
 		}
 
+		private void CountChecks(out int can, out int on)
+		{
+			can = on = 0;
+			for(int i = 0; i < ItemCount; ++i)
+			{
+				if(!CanCheck(i)) continue;
+				++can;
+				if(IsChecked(i)) ++on;
+			}
+		}
+
+		/// <summary>Alle gezeigten Zeilen anhaken; sind schon alle angehakt, alle abhaken. Gesperrte
+		/// Zeilen bleiben, wie sie sind.</summary>
+		private void ToggleAll()
+		{
+			int can, on;
+			CountChecks(out can, out on);
+			if(can == 0) return;
+			for(int i = 0; i < ItemCount; ++i)
+				if(CanCheck(i)) SetChecked(i, on < can);
+			RaiseCheckedChanged();
+		}
+
+		private bool IsHeadCheck(Point pt)
+		{
+			return ((HeadCheckTip != null) && (pt.Y >= 0) && (pt.Y < HeadHeight) && (pt.X >= 0) && (pt.X < Columns()[1]));
+		}
+
+		protected override void OnMouseDown(MouseEventArgs e)
+		{
+			base.OnMouseDown(e);
+			if((e.Button == MouseButtons.Left) && IsHeadCheck(e.Location)) ToggleAll();
+		}
+
+		protected override void OnMouseMove(MouseEventArgs e)
+		{
+			base.OnMouseMove(e);
+			bool over = IsHeadCheck(e.Location);
+			if(over == m_overHead) return;
+			m_overHead = over;
+			if(over) SetTip(HeadCheckTip);
+			else if(Hover < 0) SetTip(string.Empty); // sonst steht dort schon der Hinweis der Zeile
+		}
+
+		protected override void OnMouseLeave(EventArgs e)
+		{
+			base.OnMouseLeave(e);
+			m_overHead = false;
+		}
+
 		protected override void ItemMouseDown(int i, MouseEventArgs e)
 		{
 			if((e.Button == MouseButtons.Left) && (e.X < Columns()[1])) Toggle(i);
@@ -617,6 +750,10 @@ namespace FluentTheme
 				case Keys.Home: SelectItem(0); break;
 				case Keys.End: SelectItem(ItemCount - 1); break;
 				case Keys.Space: Toggle(Selected); break;
+				case (Keys.Control | Keys.A):
+					if(HeadCheckTip == null) return;
+					ToggleAll();
+					break;
 				case Keys.Apps:
 				case (Keys.Shift | Keys.F10):
 					if(Selected >= 0)
@@ -637,6 +774,12 @@ namespace FluentTheme
 			string[] t = Titles;
 			for(int i = 0; i < t.Length; ++i)
 				TextRenderer.DrawText(g, t[i], this.Font, new Rectangle(c[i + 1], 0, c[i + 2] - c[i + 1] - S(8), height), P.Sub, Tf);
+			if(HeadCheckTip == null) return;
+			int can, on, q = S(18);
+			CountChecks(out can, out on);
+			Rectangle r = new Rectangle(S(18), (height - q) / 2, q, q);
+			if((on > 0) && (on < can)) FluentCheckBox.DrawMixed(g, r, P, k);
+			else FluentCheckBox.DrawBox(g, r, P, k, can > 0, on > 0);
 		}
 
 		protected override void PaintContent(Graphics g, Rectangle body)
@@ -659,7 +802,7 @@ namespace FluentTheme
 						Gfx.Fill(g, new Rectangle(S(4), r.Y + r.Height / 2 - S(8), S(3), S(16)), S(1.5f), P.Pill);
 				}
 				int q = S(18);
-				if(HasChecks) FluentCheckBox.DrawBox(g, new Rectangle(S(18), r.Y + (r.Height - q) / 2, q, q), P, k, CanCheck(i), IsChecked(i));
+				if(HasChecks && ShowCheck(i)) FluentCheckBox.DrawBox(g, new Rectangle(S(18), r.Y + (r.Height - q) / 2, q, q), P, k, CanCheck(i), IsChecked(i));
 				PaintCells(g, i, r, c);
 			}
 		}
